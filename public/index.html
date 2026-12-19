@@ -1,0 +1,154 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AARADHYA TRADING</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#080b18;color:#edf1ff;font-family:Arial,sans-serif;padding:18px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:22px}
+h1{color:#a58aff;font-size:25px}
+.status{background:#19243a;padding:10px 14px;border-radius:9px;color:#ffca70;font-size:12px}
+.markets{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.panel{background:#11182b;border:1px solid #26304b;border-radius:13px;padding:16px;margin-bottom:16px}
+.market{background:#11182b;padding:17px;border-radius:12px;border:1px solid #26304b}
+.market h3{font-size:13px;color:#aebbd5}
+.price{font-size:23px;margin:12px 0;color:#dce5ff}
+.muted{color:#8998b5;font-size:12px}
+h2{font-size:17px;margin-bottom:15px}
+.chart{height:350px;width:100%}
+.signal{font-size:27px;font-weight:bold;color:#ffca70;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.metric{background:#19243a;padding:14px;border-radius:9px}
+.metric span{display:block;color:#91a1bd;font-size:12px;margin-bottom:8px}
+.metric b{font-size:17px}
+button,select{background:#273451;color:white;border:1px solid #445578;padding:10px 14px;border-radius:8px;cursor:pointer}
+button.active{background:#7759ce}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+@media(max-width:650px){.markets{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}body{padding:10px}.chart{height:280px}}
+</style>
+</head>
+<body>
+
+<header>
+<div>
+<h1>AARADHYA TRADING</h1>
+<p class="muted">AI MARKET ANALYSIS TERMINAL</p>
+</div>
+<div class="status" id="connection">CHECKING BACKEND...</div>
+</header>
+
+<section class="markets">
+<div class="market">
+<h3>NIFTY 50</h3>
+<div class="price">--</div>
+<div class="muted">Live data pending</div>
+</div>
+<div class="market">
+<h3>BANKNIFTY</h3>
+<div class="price">--</div>
+<div class="muted">Live data pending</div>
+</div>
+<div class="market">
+<h3>SENSEX</h3>
+<div class="price">--</div>
+<div class="muted">Live data pending</div>
+</div>
+</section>
+
+<section class="panel">
+<h2>MARKET CANDLESTICK CHART</h2>
+<div class="controls">
+<select id="symbol">
+<option value="NSE:NIFTY">NIFTY 50</option>
+<option value="NSE:BANKNIFTY">BANKNIFTY</option>
+<option value="BSE:SENSEX">SENSEX</option>
+</select>
+<button onclick="setChart('1')">1m</button>
+<button class="active" onclick="setChart('5')">5m</button>
+<button onclick="setChart('15')">15m</button>
+<button onclick="setChart('60')">1H</button>
+<button onclick="setChart('D')">1D</button>
+</div>
+<div id="chart" class="chart"></div>
+<p class="muted" id="chartStatus">Chart provider loading...</p>
+</section>
+
+<section class="panel">
+<h2>AI SIGNAL CENTER</h2>
+<div class="signal" id="signal">WAIT</div>
+<p class="muted">Live signal unavailable until verified market data is connected.</p>
+</section>
+
+<section class="panel">
+<h2>TRADE LEVELS</h2>
+<div class="grid">
+<div class="metric"><span>ENTRY LEVEL</span><b>--</b></div>
+<div class="metric"><span>TARGET 1</span><b>--</b></div>
+<div class="metric"><span>TARGET 2</span><b>--</b></div>
+<div class="metric"><span>STOP LOSS</span><b>--</b></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>TECHNICAL INDICATORS</h2>
+<div class="grid">
+<div class="metric"><span>EMA 9</span><b>--</b></div>
+<div class="metric"><span>EMA 21</span><b>--</b></div>
+<div class="metric"><span>RSI</span><b>--</b></div>
+<div class="metric"><span>MACD</span><b>--</b></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>BACKEND STATUS</h2>
+<p id="backend">Connecting...</p>
+<p class="muted">Real orders disabled. Analysis only.</p>
+</section>
+
+<script>
+async function checkBackend(){
+ try{
+  const r=await fetch('/api/status');
+  const d=await r.json();
+  document.getElementById('connection').textContent=
+    d.liveDataConnected?'LIVE API CONNECTED':'BACKEND ONLINE · LIVE API PENDING';
+  document.getElementById('backend').textContent=
+    'Project: '+d.project+' | Status: '+d.status+
+    ' | Market data: '+d.dataMode;
+ }catch(e){
+  document.getElementById('connection').textContent='BACKEND OFFLINE';
+  document.getElementById('backend').textContent='Backend connection failed.';
+ }
+}
+checkBackend();
+setInterval(checkBackend,15000);
+
+let widget;
+function loadChart(){
+ const symbol=document.getElementById('symbol').value;
+ const interval=window.chartInterval||'5';
+ const url='https://s.tradingview.com/widgetembed/?symbol='+
+ encodeURIComponent(symbol)+'&interval='+interval+
+ '&theme=dark&style=1&locale=en&timezone=Asia%2FKolkata&hide_top_toolbar=false&allow_symbol_change=true';
+ const frame=document.createElement('iframe');
+ frame.src=url;
+ frame.style='width:100%;height:100%;border:0';
+ frame.title='Trading chart';
+ const box=document.getElementById('chart');
+ box.replaceChildren(frame);
+ document.getElementById('chartStatus').textContent=
+ 'TradingView chart · '+symbol+' · '+interval;
+}
+function setChart(v){
+ window.chartInterval=v;
+ loadChart();
+}
+document.getElementById('symbol').addEventListener('change',loadChart);
+loadChart();
+</script>
+</body>
+</html>
