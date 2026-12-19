@@ -5,22 +5,17 @@ require("dotenv").config();
 
 const app = express();
 const PORT = process.env.PORT || 10000;
-
-app.use(cors());
-app.use(express.json());
-app.use(express.static("public"));
-
 const PROJECT = "AARADHYA TRADING";
 
-const markets = [
-  "NIFTY 50",
-  "BANKNIFTY",
-  "SENSEX"
-];
+app.use(cors());
+app.use(express.json({ limit: "1mb" }));
+app.use(express.static("public"));
 
-let marketFeed = {
+const markets = ["NIFTY 50", "BANKNIFTY", "SENSEX"];
+
+const marketFeed = {
+  provider: "AUTHORIZED MARKET DATA",
   connected: false,
-  provider: "ANGEL ONE SMARTAPI",
   lastUpdate: null,
   data: {
     "NIFTY 50": null,
@@ -29,7 +24,91 @@ let marketFeed = {
   }
 };
 
-// Backend status
+function number(value) {
+  return Number.isFinite(Number(value)) ? Number(value) : null;
+}
+
+function calculateEMA(values, period) {
+  if (values.length < period) return null;
+
+  const multiplier = 2 / (period + 1);
+  let ema = values.slice(0, period)
+    .reduce((a, b) => a + b, 0) / period;
+
+  for (let i = period; i < values.length; i++) {
+    ema = (values[i] - ema) * multiplier + ema;
+  }
+
+  return Number(ema.toFixed(2));
+}
+
+function calculateRSI(values, period = 14) {
+  if (values.length <= period) return null;
+
+  let gains = 0;
+  let losses = 0;
+
+  for (let i = 1; i <= period; i++) {
+    const change = values[i] - values[i - 1];
+    if (change > 0) gains += change;
+    else losses -= change;
+  }
+
+  let avgGain = gains / period;
+  let avgLoss = losses / period;
+
+  for (let i = period + 1; i < values.length; i++) {
+    const change = values[i] - values[i - 1];
+    avgGain = (avgGain * (period - 1) + Math.max(change, 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + Math.max(-change, 0)) / period;
+  }
+
+  if (avgLoss === 0) return 100;
+
+  return Number(
+    (100 - 100 / (1 + avgGain / avgLoss)).toFixed(2)
+  );
+}
+
+function calculateMACD(values) {
+  if (values.length < 26) return null;
+
+  const fast = calculateEMA(values, 12);
+  const slow = calculateEMA(values, 26);
+
+  if (fast === null || slow === null) return null;
+
+  return {
+    ema12: fast,
+    ema26: slow,
+    difference: Number((fast - slow).toFixed(2))
+  };
+}
+
+function getIndicators(candles) {
+  if (!Array.isArray(candles)) return null;
+
+  const closes = candles
+    .map(c => number(c.close))
+    .filter(v => v !== null);
+
+  if (closes.length < 26) {
+    return {
+      available: false,
+      message: "At least 26 valid candles are required"
+    };
+  }
+
+  return {
+    available: true,
+    ema9: calculateEMA(closes, 9),
+    ema21: calculateEMA(closes, 21),
+    rsi14: calculateRSI(closes, 14),
+    macd: calculateMACD(closes)
+  };
+}
+
+// Status
 app.get("/api/status", (req, res) => {
   res.json({
     status: "online",
@@ -37,7 +116,7 @@ app.get("/api/status", (req, res) => {
     mode: "MARKET_DATA_DISPLAY",
     markets,
     dataMode: marketFeed.connected
-      ? "LIVE_MARKET_DATA"
+      ? "AUTHORIZED_DATA_AVAILABLE"
       : "LIVE_DATA_NOT_CONNECTED",
     liveDataConnected: marketFeed.connected,
     randomPricesEnabled: false,
@@ -47,7 +126,7 @@ app.get("/api/status", (req, res) => {
   });
 });
 
-// Market feed status
+// Feed status
 app.get("/api/feed/status", (req, res) => {
   res.json({
     provider: marketFeed.provider,
@@ -56,12 +135,12 @@ app.get("/api/feed/status", (req, res) => {
   });
 });
 
-// Market information
+// Market list
 app.get("/api/markets", (req, res) => {
   res.json({
     status: "success",
     dataMode: marketFeed.connected
-      ? "LIVE_MARKET_DATA"
+      ? "AUTHORIZED_DATA_AVAILABLE"
       : "LIVE_DATA_NOT_CONNECTED",
     markets: markets.map(name => ({
       name,
@@ -72,7 +151,41 @@ app.get("/api/markets", (req, res) => {
   });
 });
 
-// Portfolio - display only
+// Individual market candles and indicators
+app.get("/api/market/:name", (req, res) => {
+  const name = decodeURIComponent(req.params.name).toUpperCase();
+  const marketName = markets.find(
+    m => m.toUpperCase() === name
+  );
+
+  if (!marketName) {
+    return res.status(404).json({
+      status: "error",
+      message: "Market not found"
+    });
+  }
+
+  const item = marketFeed.data[marketName];
+
+  if (!item) {
+    return res.json({
+      status: "unavailable",
+      market: marketName,
+      message: "No authorized market data available"
+    });
+  }
+
+  res.json({
+    status: "success",
+    market: marketName,
+    price: item.price,
+    change: item.change,
+    candles: item.candles,
+    indicators: getIndicators(item.candles)
+  });
+});
+
+// Display-only portfolio
 app.get("/api/portfolio", (req, res) => {
   res.json({
     mode: "DISPLAY_ONLY",
@@ -81,24 +194,18 @@ app.get("/api/portfolio", (req, res) => {
   });
 });
 
-// Analysis configuration
+// Indicator configuration
 app.get("/api/analysis/config", (req, res) => {
   res.json({
     status: "success",
-    mode: "MARKET_DATA_DISPLAY",
-    indicators: [
-      "EMA 9",
-      "EMA 21",
-      "RSI",
-      "MACD"
-    ],
+    mode: "EDUCATIONAL_ANALYSIS",
+    indicators: ["EMA 9", "EMA 21", "RSI 14", "MACD"],
     availableSignals: [],
-    disclaimer:
-      "Market data display only. No trading recommendations."
+    disclaimer: "Indicators are educational information, not trading recommendations."
   });
 });
 
-// Health check
+// Health
 app.get("/health", (req, res) => {
   res.json({
     healthy: true,
@@ -106,7 +213,7 @@ app.get("/health", (req, res) => {
   });
 });
 
-// Main page
+// Home
 app.get("/", (req, res) => {
   res.sendFile(__dirname + "/public/index.html");
 });
