@@ -18,32 +18,41 @@ const markets = [
   "SENSEX"
 ];
 
+let marketFeed = {
+  connected: false,
+  provider: "ANGEL ONE SMARTAPI",
+  lastUpdate: null,
+  data: {
+    "NIFTY 50": null,
+    "BANKNIFTY": null,
+    "SENSEX": null
+  }
+};
+
 // Backend status
 app.get("/api/status", (req, res) => {
   res.json({
     status: "online",
     project: PROJECT,
-    mode: "DEMO_ANALYSIS",
+    mode: "MARKET_DATA_DISPLAY",
     markets,
-    dataMode: "LIVE_DATA_NOT_CONNECTED",
-    liveDataConnected: false,
-    demoAnalysisEnabled: true,
+    dataMode: marketFeed.connected
+      ? "LIVE_MARKET_DATA"
+      : "LIVE_DATA_NOT_CONNECTED",
+    liveDataConnected: marketFeed.connected,
     randomPricesEnabled: false,
+    demoPricesEnabled: false,
     realOrdersEnabled: false,
-    message: "Waiting for an approved live market data feed"
+    lastUpdate: marketFeed.lastUpdate
   });
 });
 
-// Demo portfolio
-app.get("/api/portfolio", (req, res) => {
+// Market feed status
+app.get("/api/feed/status", (req, res) => {
   res.json({
-    mode: "DEMO",
-    balance: 100000,
-    availableBalance: 100000,
-    totalTrades: 0,
-    openTrades: 0,
-    profitLoss: 0,
-    currency: "INR"
+    provider: marketFeed.provider,
+    connected: marketFeed.connected,
+    lastUpdate: marketFeed.lastUpdate
   });
 });
 
@@ -51,39 +60,41 @@ app.get("/api/portfolio", (req, res) => {
 app.get("/api/markets", (req, res) => {
   res.json({
     status: "success",
-    dataMode: "LIVE_DATA_NOT_CONNECTED",
+    dataMode: marketFeed.connected
+      ? "LIVE_MARKET_DATA"
+      : "LIVE_DATA_NOT_CONNECTED",
     markets: markets.map(name => ({
       name,
-      price: null,
-      change: null,
-      marketDataAvailable: false
+      price: marketFeed.data[name]?.price ?? null,
+      change: marketFeed.data[name]?.change ?? null,
+      marketDataAvailable: Boolean(marketFeed.data[name])
     }))
   });
 });
 
-// Demo analysis configuration
+// Portfolio - display only
+app.get("/api/portfolio", (req, res) => {
+  res.json({
+    mode: "DISPLAY_ONLY",
+    realOrdersEnabled: false,
+    currency: "INR"
+  });
+});
+
+// Analysis configuration
 app.get("/api/analysis/config", (req, res) => {
   res.json({
     status: "success",
-    mode: "DEMO_ANALYSIS",
+    mode: "MARKET_DATA_DISPLAY",
     indicators: [
       "EMA 9",
       "EMA 21",
       "RSI",
       "MACD"
     ],
-    availableSignals: [
-      "BUY",
-      "SELL",
-      "WAIT"
-    ],
-    levels: [
-      "Entry",
-      "Target 1",
-      "Target 2",
-      "Stop Loss"
-    ],
-    disclaimer: "Educational demo only. Not a live trading recommendation."
+    availableSignals: [],
+    disclaimer:
+      "Market data display only. No trading recommendations."
   });
 });
 
