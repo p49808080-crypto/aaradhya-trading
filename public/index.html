@@ -3,152 +3,228 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AARADHYA TRADING</title>
-<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:#080b18;color:#edf1ff;font-family:Arial,sans-serif;padding:18px}
-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:22px}
-h1{color:#a58aff;font-size:25px}
-.status{background:#19243a;padding:10px 14px;border-radius:9px;color:#ffca70;font-size:12px}
-.markets{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
-.panel{background:#11182b;border:1px solid #26304b;border-radius:13px;padding:16px;margin-bottom:16px}
-.market{background:#11182b;padding:17px;border-radius:12px;border:1px solid #26304b}
-.market h3{font-size:13px;color:#aebbd5}
-.price{font-size:23px;margin:12px 0;color:#dce5ff}
-.muted{color:#8998b5;font-size:12px}
-h2{font-size:17px;margin-bottom:15px}
-.chart{height:350px;width:100%}
-.signal{font-size:27px;font-weight:bold;color:#ffca70;margin:12px 0}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.metric{background:#19243a;padding:14px;border-radius:9px}
-.metric span{display:block;color:#91a1bd;font-size:12px;margin-bottom:8px}
-.metric b{font-size:17px}
-button,select{background:#273451;color:white;border:1px solid #445578;padding:10px 14px;border-radius:8px;cursor:pointer}
-button.active{background:#7759ce}
-.controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-@media(max-width:650px){.markets{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}body{padding:10px}.chart{height:280px}}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#080b18;
+  color:#fff;
+  font-family:Arial,sans-serif;
+}
+header{
+  padding:22px;
+  background:#11182b;
+  border-bottom:1px solid #292c49;
+}
+h1{margin:0;color:#a58aff;font-size:24px}
+.subtitle{color:#9ba4bd;font-size:12px;margin-top:7px}
+.container{max-width:1400px;margin:auto;padding:18px}
+.status{
+  background:#11182b;
+  padding:16px;
+  border-radius:12px;
+  margin-bottom:18px;
+  display:flex;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.dot{
+  display:inline-block;
+  width:9px;height:9px;
+  border-radius:50%;
+  background:#ff637d;
+  margin-right:7px;
+}
+.market-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+  gap:15px;
+}
+.card{
+  background:#11182b;
+  border:1px solid #292c49;
+  border-radius:14px;
+  padding:17px;
+}
+.card h2{font-size:17px;margin:0 0 12px}
+.price{font-size:24px;color:#a58aff}
+.muted{color:#9ba4bd;font-size:12px}
+.chart{
+  margin-top:18px;
+  background:#11182b;
+  padding:15px;
+  border-radius:14px;
+}
+.chart h2{font-size:18px}
+.tradingview-widget-container{
+  width:100%;
+  height:500px;
+}
+iframe{width:100%;height:100%;border:0}
+.notice{
+  color:#aeb6ca;
+  font-size:12px;
+  line-height:1.6;
+  margin-top:18px;
+}
+footer{
+  text-align:center;
+  color:#77819a;
+  padding:25px;
+  font-size:12px;
+}
 </style>
 </head>
+
 <body>
 
 <header>
-<div>
-<h1>AARADHYA TRADING</h1>
-<p class="muted">AI MARKET ANALYSIS TERMINAL</p>
-</div>
-<div class="status" id="connection">CHECKING BACKEND...</div>
+  <h1>AARADHYA TRADING</h1>
+  <div class="subtitle">INDIAN MARKET MONITOR</div>
 </header>
 
-<section class="markets">
-<div class="market">
-<h3>NIFTY 50</h3>
-<div class="price">--</div>
-<div class="muted">Live data pending</div>
-</div>
-<div class="market">
-<h3>BANKNIFTY</h3>
-<div class="price">--</div>
-<div class="muted">Live data pending</div>
-</div>
-<div class="market">
-<h3>SENSEX</h3>
-<div class="price">--</div>
-<div class="muted">Live data pending</div>
-</div>
-</section>
+<main class="container">
 
-<section class="panel">
-<h2>MARKET CANDLESTICK CHART</h2>
-<div class="controls">
-<select id="symbol">
-<option value="NSE:NIFTY">NIFTY 50</option>
-<option value="NSE:BANKNIFTY">BANKNIFTY</option>
-<option value="BSE:SENSEX">SENSEX</option>
-</select>
-<button onclick="setChart('1')">1m</button>
-<button class="active" onclick="setChart('5')">5m</button>
-<button onclick="setChart('15')">15m</button>
-<button onclick="setChart('60')">1H</button>
-<button onclick="setChart('D')">1D</button>
-</div>
-<div id="chart" class="chart"></div>
-<p class="muted" id="chartStatus">Chart provider loading...</p>
-</section>
+  <section class="status">
+    <div>
+      <span class="dot" id="statusDot"></span>
+      <span id="connection">Checking backend...</span>
+    </div>
+    <div class="muted" id="updated">Last update: --</div>
+  </section>
 
-<section class="panel">
-<h2>AI SIGNAL CENTER</h2>
-<div class="signal" id="signal">WAIT</div>
-<p class="muted">Live signal unavailable until verified market data is connected.</p>
-</section>
+  <section class="market-grid">
+    <div class="card">
+      <h2>NIFTY 50</h2>
+      <div class="price" id="nifty">--</div>
+      <div class="muted">Market data unavailable</div>
+    </div>
 
-<section class="panel">
-<h2>TRADE LEVELS</h2>
-<div class="grid">
-<div class="metric"><span>ENTRY LEVEL</span><b>--</b></div>
-<div class="metric"><span>TARGET 1</span><b>--</b></div>
-<div class="metric"><span>TARGET 2</span><b>--</b></div>
-<div class="metric"><span>STOP LOSS</span><b>--</b></div>
-</div>
-</section>
+    <div class="card">
+      <h2>BANKNIFTY</h2>
+      <div class="price" id="banknifty">--</div>
+      <div class="muted">Market data unavailable</div>
+    </div>
 
-<section class="panel">
-<h2>TECHNICAL INDICATORS</h2>
-<div class="grid">
-<div class="metric"><span>EMA 9</span><b>--</b></div>
-<div class="metric"><span>EMA 21</span><b>--</b></div>
-<div class="metric"><span>RSI</span><b>--</b></div>
-<div class="metric"><span>MACD</span><b>--</b></div>
-</div>
-</section>
+    <div class="card">
+      <h2>SENSEX</h2>
+      <div class="price" id="sensex">--</div>
+      <div class="muted">Market data unavailable</div>
+    </div>
+  </section>
 
-<section class="panel">
-<h2>BACKEND STATUS</h2>
-<p id="backend">Connecting...</p>
-<p class="muted">Real orders disabled. Analysis only.</p>
-</section>
+  <section class="chart">
+    <h2>Market Chart</h2>
+    <div style="margin-bottom:12px">
+      <select id="symbol" onchange="changeChart()"
+        style="padding:10px;background:#202943;color:white;border:0;border-radius:7px">
+        <option value="NSE:NIFTY">NIFTY 50</option>
+        <option value="NSE:BANKNIFTY">BANKNIFTY</option>
+        <option value="BSE:SENSEX">SENSEX</option>
+      </select>
+    </div>
+
+    <div class="tradingview-widget-container">
+      <iframe id="chartFrame"
+        title="TradingView Market Chart"
+        src="https://s.tradingview.com/widgetembed/?symbol=NSE%3ANIFTY&interval=5&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=11182b&theme=dark&style=1&timezone=Asia%2FKolkata&withdateranges=1&hideideas=1"
+        allowfullscreen>
+      </iframe>
+    </div>
+  </section>
+
+  <section class="chart">
+    <h2>Technical Indicators</h2>
+    <p class="muted">EMA 9 · EMA 21 · RSI 14 · MACD</p>
+    <p class="notice">
+      Indicator calculations require valid market candle data.
+      No fabricated prices or trading recommendations are displayed.
+    </p>
+  </section>
+
+  <p class="notice">
+    Note: TradingView chart is an external chart display.
+    It does not connect the chart data to this application's backend.
+    Market availability and data delays depend on the provider.
+  </p>
+
+</main>
+
+<footer>AARADHYA TRADING · MARKET DATA DISPLAY ONLY</footer>
 
 <script>
-async function checkBackend(){
- try{
-  const r=await fetch('/api/status');
-  const d=await r.json();
-  document.getElementById('connection').textContent=
-    d.liveDataConnected?'LIVE API CONNECTED':'BACKEND ONLINE · LIVE API PENDING';
-  document.getElementById('backend').textContent=
-    'Project: '+d.project+' | Status: '+d.status+
-    ' | Market data: '+d.dataMode;
- }catch(e){
-  document.getElementById('connection').textContent='BACKEND OFFLINE';
-  document.getElementById('backend').textContent='Backend connection failed.';
- }
-}
-checkBackend();
-setInterval(checkBackend,15000);
+async function updateStatus(){
+  try{
+    const response = await fetch("/api/status");
+    if(!response.ok) throw new Error("Backend unavailable");
 
-let widget;
-function loadChart(){
- const symbol=document.getElementById('symbol').value;
- const interval=window.chartInterval||'5';
- const url='https://s.tradingview.com/widgetembed/?symbol='+
- encodeURIComponent(symbol)+'&interval='+interval+
- '&theme=dark&style=1&locale=en&timezone=Asia%2FKolkata&hide_top_toolbar=false&allow_symbol_change=true';
- const frame=document.createElement('iframe');
- frame.src=url;
- frame.style='width:100%;height:100%;border:0';
- frame.title='Trading chart';
- const box=document.getElementById('chart');
- box.replaceChildren(frame);
- document.getElementById('chartStatus').textContent=
- 'TradingView chart · '+symbol+' · '+interval;
+    const data = await response.json();
+
+    document.getElementById("connection").textContent =
+      data.liveDataConnected
+      ? "Backend online · Feed connected"
+      : "Backend online · Live feed not connected";
+
+    document.getElementById("statusDot").style.background =
+      data.liveDataConnected ? "#20d69a" : "#ff637d";
+
+    document.getElementById("updated").textContent =
+      "Last update: " + (data.lastUpdate || "--");
+
+  }catch(error){
+    document.getElementById("connection").textContent =
+      "Backend disconnected";
+    document.getElementById("statusDot").style.background =
+      "#ff637d";
+  }
 }
-function setChart(v){
- window.chartInterval=v;
- loadChart();
+
+async function updateMarkets(){
+  try{
+    const response = await fetch("/api/markets");
+    if(!response.ok) return;
+
+    const result = await response.json();
+
+    const ids = {
+      "NIFTY 50":"nifty",
+      "BANKNIFTY":"banknifty",
+      "SENSEX":"sensex"
+    };
+
+    result.markets.forEach(market=>{
+      const element = document.getElementById(ids[market.name]);
+      if(element){
+        element.textContent =
+          market.price === null ? "--" :
+          Number(market.price).toLocaleString("en-IN");
+      }
+    });
+  }catch(error){
+    console.log("Market data unavailable");
+  }
 }
-document.getElementById('symbol').addEventListener('change',loadChart);
-loadChart();
+
+function changeChart(){
+  const symbol = document.getElementById("symbol").value;
+  const url =
+    "https://s.tradingview.com/widgetembed/?symbol=" +
+    encodeURIComponent(symbol) +
+    "&interval=5&theme=dark&style=1&timezone=Asia%2FKolkata&hideideas=1";
+
+  document.getElementById("chartFrame").src = url;
+}
+
+updateStatus();
+updateMarkets();
+
+setInterval(updateStatus,10000);
+setInterval(updateMarkets,5000);
 </script>
+
 </body>
 </html>
