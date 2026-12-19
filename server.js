@@ -229,3 +229,57 @@ app.use((req, res) => {
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`${PROJECT} running on port ${PORT}`);
 });
+
+const marketStore = {
+  "NIFTY 50": null,
+  "BANKNIFTY": null,
+  "SENSEX": null
+};
+
+const DATA_API_KEY = process.env.MARKET_DATA_API_KEY;
+
+// Provider data ingestion
+app.post("/api/market-data/update", (req, res) => {
+  if (!DATA_API_KEY ||
+      req.headers["x-data-api-key"] !== DATA_API_KEY) {
+    return res.status(401).json({
+      status: "error",
+      message: "Unauthorized data source"
+    });
+  }
+
+  const { market, price, change, candles } = req.body;
+
+  if (!markets.includes(market)) {
+    return res.status(400).json({
+      status: "error",
+      message: "Invalid market"
+    });
+  }
+
+  if (!Number.isFinite(price) ||
+      !Array.isArray(candles)) {
+    return res.status(400).json({
+      status: "error",
+      message: "Invalid market data"
+    });
+  }
+
+  marketStore[market] = {
+    price,
+    change: Number.isFinite(change) ? change : null,
+    candles: candles.slice(-500),
+    updatedAt: new Date().toISOString()
+  };
+
+  res.json({ status: "success" });
+});
+
+// Display latest market data
+app.get("/api/market-data", (req, res) => {
+  res.json({
+    project: "AARADHYA TRADING",
+    connected: Object.values(marketStore).some(Boolean),
+    markets: marketStore
+  });
+});
