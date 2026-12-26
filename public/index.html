@@ -3,66 +3,42 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b18">
-<title>AARADHYA TRADING</title>
+<title>AARADHYA TRADING V4</title>
 
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;
- padding:18px;
- background:#080b18;
- color:#fff;
- font-family:Arial,sans-serif;
+ margin:0;padding:18px;background:#080b18;
+ color:#fff;font-family:Arial,sans-serif;
 }
-.container{max-width:850px;margin:auto}
-header{
- text-align:center;
- padding:24px 10px;
- border-bottom:1px solid #293957;
+.container{max-width:900px;margin:auto}
+header{text-align:center;padding:25px 10px}
+h1{color:#54d8ff;margin:0;font-size:27px}
+header p{color:#8c9ab8;font-size:13px}
+.status,.market-card{
+ background:#121c32;border:1px solid #293957;
+ border-radius:14px;padding:20px;margin-bottom:15px;
 }
-header h1{color:#54d8ff;margin:0 0 8px;font-size:27px}
-header p{color:#9ba9c8;font-size:13px}
-.status{
- margin:20px 0;
- padding:16px;
- background:#111a30;
- border:1px solid #293957;
- border-radius:12px;
- display:flex;
- justify-content:space-between;
- align-items:center;
+.status{display:flex;justify-content:space-between;align-items:center}
+.status small{color:#9ba9c8}
+.status strong{display:block;color:#ffc15b;margin-top:8px}
+button{
+ background:#173758;color:#54d8ff;
+ border:1px solid #36567d;border-radius:8px;
+ padding:11px 17px;font-weight:bold;
 }
-.status-label{color:#9ba9c8;font-size:13px}
-.status-value{color:#ffbf57;font-weight:bold;font-size:13px}
-.refresh{
- background:#172c4b;
- color:#54d8ff;
- border:1px solid #36567d;
- border-radius:8px;
- padding:11px 17px;
- cursor:pointer;
-}
-.market-grid{
- display:grid;
- grid-template-columns:1fr;
- gap:15px;
-}
-.market-card{
- background:linear-gradient(145deg,#151f38,#10172a);
- border:1px solid #293957;
- border-radius:15px;
- padding:22px;
-}
-.market-name{color:#a8b7d8;font-size:14px;font-weight:bold}
-.price{font-size:30px;font-weight:bold;margin:15px 0}
-.change{font-size:14px;color:#9ba9c8}
-.feed-status{margin-top:17px;font-size:12px;color:#ffbf57}
-.update{text-align:center;color:#8291af;font-size:12px;margin-top:18px}
-.footer{text-align:center;color:#71809f;font-size:12px;margin-top:28px;line-height:2}
-@media(min-width:600px){
- .market-grid{grid-template-columns:repeat(3,1fr)}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+.market-card{margin:0}
+.name{color:#a9badb;font-weight:bold}
+.price{font-size:30px;font-weight:bold;margin:16px 0}
+.change{color:#9ba9c8;font-size:14px}
+.feed{color:#ffc15b;font-size:12px;margin-top:17px}
+.update{text-align:center;color:#8998b5;font-size:12px;margin:20px}
+footer{text-align:center;color:#71809f;font-size:12px;line-height:2}
+@media(min-width:650px){
+ .grid{grid-template-columns:repeat(3,1fr)}
 }
 </style>
 </head>
@@ -71,140 +47,133 @@ header p{color:#9ba9c8;font-size:13px}
 <div class="container">
 
 <header>
- <h1>AARADHYA TRADING</h1>
- <p>LIVE MARKET DATA DISPLAY</p>
+<h1>AARADHYA TRADING</h1>
+<p>LIVE MARKET DATA DASHBOARD · V4.0.0</p>
 </header>
 
 <div class="status">
- <div>
-  <div class="status-label">MARKET CONNECTION</div>
-  <div class="status-value" id="connection">CHECKING...</div>
- </div>
- <button class="refresh" onclick="loadMarket()">REFRESH</button>
+<div>
+<small>MARKET CONNECTION</small>
+<strong id="connection">CHECKING...</strong>
+</div>
+<button onclick="loadMarket()">REFRESH</button>
 </div>
 
-<div class="market-grid">
+<div class="grid">
 
- <div class="market-card">
-  <div class="market-name">NIFTY 50</div>
-  <div class="price" id="nifty">--</div>
-  <div class="change" id="niftyChange">Change: --</div>
-  <div class="feed-status" id="niftyStatus">Waiting for live feed</div>
- </div>
+<div class="market-card">
+<div class="name">NIFTY 50</div>
+<div class="price" id="nifty">--</div>
+<div class="change" id="niftyChange">Change: --</div>
+<div class="feed" id="niftyStatus">WAITING FOR FEED</div>
+</div>
 
- <div class="market-card">
-  <div class="market-name">BANKNIFTY</div>
-  <div class="price" id="banknifty">--</div>
-  <div class="change" id="bankniftyChange">Change: --</div>
-  <div class="feed-status" id="bankniftyStatus">Waiting for live feed</div>
- </div>
+<div class="market-card">
+<div class="name">BANKNIFTY</div>
+<div class="price" id="banknifty">--</div>
+<div class="change" id="bankChange">Change: --</div>
+<div class="feed" id="bankStatus">WAITING FOR FEED</div>
+</div>
 
- <div class="market-card">
-  <div class="market-name">SENSEX</div>
-  <div class="price" id="sensex">--</div>
-  <div class="change" id="sensexChange">Change: --</div>
-  <div class="feed-status" id="sensexStatus">Waiting for live feed</div>
- </div>
+<div class="market-card">
+<div class="name">SENSEX</div>
+<div class="price" id="sensex">--</div>
+<div class="change" id="sensexChange">Change: --</div>
+<div class="feed" id="sensexStatus">WAITING FOR FEED</div>
+</div>
 
 </div>
 
 <div class="update" id="lastUpdate">Last update: --</div>
 
-<div class="footer">
- AARADHYA TRADING V3.0.0<br>
- READ ONLY MARKET DISPLAY<br>
- NO DEMO PRICES | NO ORDER PLACEMENT
-</div>
+<footer>
+AARADHYA TRADING V4.0.0<br>
+READ ONLY MARKET DISPLAY<br>
+NO RANDOM DATA · NO DEMO DATA · NO ORDERS
+</footer>
 
 </div>
 
 <script>
-const elements={
- "NIFTY 50":{
-  price:"nifty",
-  change:"niftyChange",
-  status:"niftyStatus"
- },
- "BANKNIFTY":{
-  price:"banknifty",
-  change:"bankniftyChange",
-  status:"bankniftyStatus"
- },
- "SENSEX":{
-  price:"sensex",
-  change:"sensexChange",
-  status:"sensexStatus"
- }
+const fields={
+"NIFTY 50":{
+ price:"nifty",change:"niftyChange",status:"niftyStatus"
+},
+"BANKNIFTY":{
+ price:"banknifty",change:"bankChange",status:"bankStatus"
+},
+"SENSEX":{
+ price:"sensex",change:"sensexChange",status:"sensexStatus"
+}
 };
 
-function setText(id,value){
+function show(id,value){
  document.getElementById(id).textContent=value;
 }
 
-function formatPrice(value){
- if(typeof value!=="number" || !Number.isFinite(value)){
-  return "--";
- }
+function format(value){
+ if(typeof value!=="number" || !Number.isFinite(value))
+ return "--";
+
  return value.toLocaleString("en-IN",{
-  minimumFractionDigits:2,
-  maximumFractionDigits:2
+ minimumFractionDigits:2,
+ maximumFractionDigits:2
  });
 }
 
 async function loadMarket(){
- setText("connection","CHECKING...");
+ show("connection","CHECKING...");
 
  try{
-  const response=await fetch("/api/market",{cache:"no-store"});
-  if(!response.ok) throw new Error("API unavailable");
+  const response=await fetch("/api/market",{
+   cache:"no-store"
+  });
+
+  if(!response.ok)throw Error("API error");
 
   const result=await response.json();
 
-  for(const [name,ids] of Object.entries(elements)){
+  for(const [name,ids] of Object.entries(fields)){
    const item=result.data?.[name];
 
-   if(item && item.connected===true){
-    setText(ids.price,formatPrice(item.price));
-    setText(ids.change,"Change: "+formatPrice(item.change));
-    setText(ids.status,"LIVE FEED CONNECTED");
+   if(item?.connected===true &&
+      typeof item.price==="number"){
+    show(ids.price,format(item.price));
+    show(ids.change,"Change: "+format(item.change));
+    show(ids.status,"LIVE FEED CONNECTED");
    }else{
-    setText(ids.price,"--");
-    setText(ids.change,"Change: --");
-    setText(ids.status,"WAITING FOR LIVE FEED");
+    show(ids.price,"--");
+    show(ids.change,"Change: --");
+    show(ids.status,"WAITING FOR LIVE FEED");
    }
   }
 
-  setText(
-   "connection",
+  show("connection",
    result.connected===true
     ?"LIVE DATA CONNECTED"
     :"LIVE DATA NOT CONNECTED"
   );
 
-  setText(
-   "lastUpdate",
+  show("lastUpdate",
    "Last update: "+
-   (result.lastUpdate
-    ?new Date(result.lastUpdate).toLocaleString()
+   (result.data?.["NIFTY 50"]?.timestamp
+    ?new Date(result.data["NIFTY 50"].timestamp).toLocaleString()
     :"--")
   );
 
  }catch(error){
-  setText("connection","SERVER CONNECTION ERROR");
-
-  for(const ids of Object.values(elements)){
-   setText(ids.price,"--");
-   setText(ids.change,"Change: --");
-   setText(ids.status,"DATA UNAVAILABLE");
+  show("connection","SERVER CONNECTION ERROR");
+  for(const ids of Object.values(fields)){
+   show(ids.price,"--");
+   show(ids.change,"Change: --");
+   show(ids.status,"DATA UNAVAILABLE");
   }
-
-  setText("lastUpdate","Last update: --");
+  show("lastUpdate","Last update: --");
  }
 }
 
 loadMarket();
 setInterval(loadMarket,3000);
 </script>
-
 </body>
 </html>
