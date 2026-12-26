@@ -6,23 +6,51 @@ const app = express();
 const PORT = process.env.PORT || 10000;
 
 const PROJECT = "AARADHYA TRADING";
-const VERSION = "6.0.0";
+const VERSION = "7.0.0";
 
 app.use(cors());
 app.use(express.json());
 app.use(express.static("public"));
 
-const markets = {
+const marketData = {
   "NIFTY 50": null,
   "BANKNIFTY": null,
   "SENSEX": null
 };
 
-const marketStatus = {
+const feed = {
   connected: false,
   provider: "ANGEL ONE SMARTAPI",
-  lastUpdate: null
+  mode: "LTP",
+  lastUpdate: null,
+  message: "Waiting for authorized live feed"
 };
+
+// Only accept validated market ticks from an authorized
+// server-side feed adapter. No public write endpoint.
+function updateMarket(name, price, timestamp) {
+  if (!Object.prototype.hasOwnProperty.call(marketData, name)) {
+    return false;
+  }
+
+  if (typeof price !== "number" ||
+      !Number.isFinite(price) ||
+      price <= 0) {
+    return false;
+  }
+
+  marketData[name] = {
+    price,
+    signal: "WAIT",
+    timestamp: timestamp || new Date().toISOString()
+  };
+
+  feed.connected = true;
+  feed.lastUpdate = new Date().toISOString();
+  feed.message = "Receiving validated market data";
+
+  return true;
+}
 
 app.get("/", (req, res) => {
   res.sendFile(__dirname + "/public/index.html");
@@ -34,38 +62,34 @@ app.get("/api/status", (req, res) => {
     project: PROJECT,
     version: VERSION,
     mode: "READ_ONLY",
-    dataMode: "LIVE_DATA_NOT_CONNECTED",
-    markets: Object.keys(markets),
-    liveDataConnected: marketStatus.connected,
+    dataMode: feed.connected
+      ? "LIVE_DATA_RECEIVED"
+      : "LIVE_DATA_NOT_CONNECTED",
+    markets: Object.keys(marketData),
+    liveDataConnected: feed.connected,
+    provider: feed.provider,
     randomPricesEnabled: false,
     demoPricesEnabled: false,
     realOrdersEnabled: false,
     tradingSignalsEnabled: false,
-    lastUpdate: marketStatus.lastUpdate
+    lastUpdate: feed.lastUpdate,
+    message: feed.message
   });
 });
 
 app.get("/api/market", (req, res) => {
   res.json({
-    connected: marketStatus.connected,
-    provider: marketStatus.provider,
-    lastUpdate: marketStatus.lastUpdate,
-    data: markets
-  });
-});
-
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "healthy",
-    project: PROJECT,
-    version: VERSION
+    connected: feed.connected,
+    provider: feed.provider,
+    lastUpdate: feed.lastUpdate,
+    data: marketData
   });
 });
 
 app.get("/api/market/:name", (req, res) => {
   const name = decodeURIComponent(req.params.name).toUpperCase();
 
-  const key = Object.keys(markets).find(
+  const key = Object.keys(marketData).find(
     item => item.toUpperCase() === name
   );
 
@@ -75,29 +99,55 @@ app.get("/api/market/:name", (req, res) => {
     });
   }
 
+  const item = marketData[key];
+
   res.json({
     market: key,
-    price: null,
+    price: item ? item.price : null,
     signal: "WAIT",
-    connected: false,
-    message: "Live market feed not connected"
+    connected: Boolean(item),
+    timestamp: item ? item.timestamp : null,
+    message: item
+      ? "Live price received; signal engine inactive"
+      : "Waiting for verified live market data"
   });
 });
 
 app.get("/api/signals", (req, res) => {
   res.json({
-    connected: false,
+    connected: feed.connected,
     signalsAvailable: false,
-    message: "Signals unavailable until verified live data is connected",
-    signals: Object.keys(markets).map(market => ({
+    message: "Signal engine remains inactive until validated data processing is implemented",
+    signals: Object.keys(marketData).map(market => ({
       market,
       signal: "WAIT",
-      price: null,
-      reason: "Live data not connected"
+      price: marketData[market]
+        ? marketData[market].price
+        : null,
+      reason: "Signal engine inactive"
     }))
   });
 });
 
+app.get("/api/health", (req, res) => {
+  res.json({
+    status: "healthy",
+    project: PROJECT,
+    version: VERSION,
+    uptime: Math.floor(process.uptime())
+  });
+});
+
+// No public endpoint can submit prices or change feed status.
+// Real orders and broker write operations are not implemented.
+
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`${PROJECT} V${VERSION} running on port ${PORT}`);
+  console.log(
+    `${PROJECT} V${VERSION} running on port ${PORT}`
+  );
+  console.log("READ ONLY mode");
+  console.log("Random prices: DISABLED");
+  console.log("Demo prices: DISABLED");
+  console.log("Real orders: DISABLED");
+  console.log("Angel One live adapter: NOT CONNECTED");
 });
