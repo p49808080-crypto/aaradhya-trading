@@ -12,104 +12,107 @@ app.use(express.static("public"));
 
 const PROJECT = "AARADHYA TRADING";
 
-const marketNames = [
-  "NIFTY 50",
-  "BANKNIFTY",
-  "SENSEX"
-];
+const markets = ["NIFTY 50", "BANKNIFTY", "SENSEX"];
 
-const marketData = {
-  "NIFTY 50": null,
-  "BANKNIFTY": null,
-  "SENSEX": null
-};
+const marketData = Object.fromEntries(
+  markets.map(name => [
+    name,
+    {
+      price: null,
+      change: null,
+      connected: false,
+      timestamp: null
+    }
+  ])
+);
 
-const marketIndicators = {
-  "NIFTY 50": null,
-  "BANKNIFTY": null,
-  "SENSEX": null
-};
+let lastUpdate = null;
 
 app.get("/", (req, res) => {
   res.sendFile(__dirname + "/public/index.html");
 });
 
 app.get("/api/status", (req, res) => {
-  const connected = Object.values(marketData).some(
-    item => item && item.connected === true
+  const connected = markets.every(
+    name => marketData[name].connected
   );
 
   res.json({
     status: "online",
     project: PROJECT,
-    mode: "NON_TRADING_ANALYSIS",
-    dataMode: connected ? "LIVE_DATA" : "LIVE_DATA_NOT_CONNECTED",
-    markets: marketNames,
+    version: "3.0.0",
+    mode: "READ_ONLY_MARKET_DISPLAY",
+    dataMode: connected
+      ? "LIVE_DATA"
+      : "LIVE_DATA_NOT_CONNECTED",
+    markets,
     liveDataConnected: connected,
     randomPricesEnabled: false,
     demoPricesEnabled: false,
+    candlestickChartEnabled: false,
     realOrdersEnabled: false,
     tradingSignalsEnabled: false,
-    lastUpdate: null
+    lastUpdate
   });
 });
 
 app.get("/api/market", (req, res) => {
+  const connected = markets.every(
+    name => marketData[name].connected
+  );
+
   res.json({
-    connected: false,
+    project: PROJECT,
     provider: "Angel One SmartAPI",
-    message: "No verified live feed is connected.",
+    connected,
     data: marketData,
-    lastUpdate: null
+    lastUpdate,
+    message: connected
+      ? "Market feed connected"
+      : "Waiting for verified live market feed"
   });
 });
 
 app.get("/api/markets", (req, res) => {
   res.json({
-    connected: false,
-    markets: marketNames.map(name => ({
+    connected: markets.every(
+      name => marketData[name].connected
+    ),
+    markets: markets.map(name => ({
       name,
-      price: marketData[name]?.price ?? null,
-      change: marketData[name]?.change ?? null,
-      timestamp: marketData[name]?.timestamp ?? null
-    })),
-    message: "Live market data unavailable."
+      price: marketData[name].price,
+      change: marketData[name].change,
+      connected: marketData[name].connected,
+      timestamp: marketData[name].timestamp
+    }))
   });
 });
 
 app.get("/api/market/:name", (req, res) => {
   const name = decodeURIComponent(req.params.name);
 
-  if (!marketNames.includes(name)) {
+  if (!markets.includes(name)) {
     return res.status(404).json({
       error: "Market not found"
     });
   }
 
-  const indicators = marketIndicators[name];
-
   res.json({
     name,
-    available: Boolean(indicators?.available),
-    indicators: indicators || {
-      available: false,
-      ema9: null,
-      ema21: null,
-      ema50: null,
-      rsi14: null,
-      macd: null,
-      vwap: null
-    }
+    ...marketData[name]
   });
 });
 
 app.get("/api/health", (req, res) => {
   res.json({
     status: "healthy",
-    project: PROJECT
+    project: PROJECT,
+    version: "3.0.0"
   });
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`${PROJECT} running on port ${PORT}`);
+  console.log(
+    `${PROJECT} Version 3.0.0 running on port ${PORT}`
+  );
 });
