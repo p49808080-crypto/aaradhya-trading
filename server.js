@@ -10,7 +10,7 @@ const app = express();
 const PORT = Number(process.env.PORT) || 10000;
 
 const PROJECT = "AARADHYA TRADING";
-const VERSION = "12.0.0";
+const VERSION = "20.0.0";
 
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -56,7 +56,7 @@ let stopped = false;
 let socketGeneration = 0;
 
 // ---------------------------
-// SAFE ERROR HANDLING
+// ERROR HANDLING
 // ---------------------------
 
 function safeError(error) {
@@ -71,7 +71,7 @@ function safeError(error) {
   lastError =
     response.message ||
     error?.message ||
-    "Unknown error";
+    "Unknown Angel One error";
 
   console.error("ANGEL ERROR:", {
     message: lastError,
@@ -81,7 +81,7 @@ function safeError(error) {
 }
 
 // ---------------------------
-// EMA
+// EMA SIGNAL
 // ---------------------------
 
 function ema(values, period) {
@@ -112,7 +112,7 @@ function updateSignal(market) {
   const fast = ema(market.ticks, 9);
   const slow = ema(market.ticks, 21);
 
-  if (!fast || !slow) return;
+  if (fast === null || slow === null || slow === 0) return;
 
   market.ema9 = Number(fast.toFixed(2));
   market.ema21 = Number(slow.toFixed(2));
@@ -171,15 +171,12 @@ function handleTick(data) {
     const rawPrice = Number(
       tick.last_traded_price ??
       tick.lastTradedPrice ??
-      tick.ltp ??
-      tick.close
+      tick.ltp
     );
 
-    if (!Number.isFinite(rawPrice) || rawPrice <= 0) {
-      return;
-    }
+    if (!Number.isFinite(rawPrice) || rawPrice <= 0) return;
 
-    // SmartAPI binary market prices are generally in paise.
+    // SmartAPI index prices are generally supplied in paise.
     const price = rawPrice > 100000
       ? rawPrice / 100
       : rawPrice;
@@ -230,11 +227,12 @@ function handleTick(data) {
 }
 
 // ---------------------------
-// WEBSOCKET CLOSE
+// CLOSE SOCKET
 // ---------------------------
 
 function closeSocket() {
   const oldSocket = socket;
+
   socket = null;
   websocketConnected = false;
 
@@ -261,15 +259,20 @@ async function connectSocket(session) {
   try {
     const newSocket = new WebSocketV2({
       jwttoken: session.jwtToken,
-      apikey: process.env.ANGEL_API_KEY,
-      clientcode: process.env.ANGEL_CLIENT_ID,
+      apikey: process.env.ANGEL_API_KEY.trim(),
+      clientcode: process.env.ANGEL_CLIENT_ID.trim(),
       feedtype: session.feedToken
     });
 
     socket = newSocket;
 
-    // Register listeners before connecting.
     newSocket.on("tick", handleTick);
+
+    newSocket.on("open", () => {
+      if (generation === socketGeneration) {
+        console.log("ANGEL WEBSOCKET OPEN");
+      }
+    });
 
     newSocket.on("error", error => {
       if (generation !== socketGeneration) return;
@@ -339,7 +342,7 @@ async function connectSocket(session) {
 }
 
 // ---------------------------
-// ANGEL LOGIN
+// ANGEL ONE LOGIN
 // ---------------------------
 
 async function startConnection() {
@@ -398,7 +401,7 @@ async function startConnection() {
       throw new Error("Angel One SDK login request failed");
     }
 
-    // Never print JWT, refresh token or feed token.
+    // Do not log JWT, refresh token or feed token.
     console.log("ANGEL RESPONSE TYPE:", typeof response);
 
     console.log("ANGEL RESPONSE KEYS:",
@@ -409,7 +412,7 @@ async function startConnection() {
 
     if (!response || typeof response !== "object") {
       throw new Error(
-        "Angel SDK returned no valid response. Check SDK/API request."
+        "Angel SDK returned no valid response"
       );
     }
 
@@ -431,7 +434,7 @@ async function startConnection() {
 
     if (!session.jwtToken || !session.feedToken) {
       throw new Error(
-        "Login response missing JWT or Feed Token"
+        "JWT or Feed Token missing in login response"
       );
     }
 
@@ -570,6 +573,7 @@ app.get("/api/signals", (req, res) => {
 
   res.json({
     project: PROJECT,
+    version: VERSION,
     mode: "READ_ONLY",
     realOrdersEnabled: false,
     signals
@@ -577,7 +581,7 @@ app.get("/api/signals", (req, res) => {
 });
 
 // ---------------------------
-// SERVER
+// SERVER START
 // ---------------------------
 
 const server = app.listen(PORT, "0.0.0.0", () => {
