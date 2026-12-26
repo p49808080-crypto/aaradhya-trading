@@ -10,336 +10,200 @@
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;background:#080b18;color:#fff;
+ margin:0;
+ padding:18px;
+ background:#080b18;
+ color:#fff;
  font-family:Arial,sans-serif;
 }
+.container{max-width:850px;margin:auto}
 header{
- padding:22px 25px;background:#11182b;
- border-bottom:1px solid #292c49;
+ text-align:center;
+ padding:24px 10px;
+ border-bottom:1px solid #293957;
 }
-h1{margin:0;color:#a58aff;font-size:25px}
-.subtitle{color:#9ba4bd;font-size:12px;margin-top:7px}
-.container{max-width:1400px;margin:auto;padding:20px}
+header h1{color:#54d8ff;margin:0 0 8px;font-size:27px}
+header p{color:#9ba9c8;font-size:13px}
 .status{
- background:#11182b;padding:17px;border-radius:13px;
- display:flex;justify-content:space-between;
- flex-wrap:wrap;gap:10px;margin-bottom:18px;
+ margin:20px 0;
+ padding:16px;
+ background:#111a30;
+ border:1px solid #293957;
+ border-radius:12px;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
 }
-.dot{
- display:inline-block;width:10px;height:10px;
- border-radius:50%;background:#ff637d;margin-right:8px;
+.status-label{color:#9ba9c8;font-size:13px}
+.status-value{color:#ffbf57;font-weight:bold;font-size:13px}
+.refresh{
+ background:#172c4b;
+ color:#54d8ff;
+ border:1px solid #36567d;
+ border-radius:8px;
+ padding:11px 17px;
+ cursor:pointer;
 }
-.grid{
+.market-grid{
  display:grid;
- grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+ grid-template-columns:1fr;
  gap:15px;
 }
-.card,.panel{
- background:#11182b;border:1px solid #292c49;
- border-radius:14px;padding:19px;
+.market-card{
+ background:linear-gradient(145deg,#151f38,#10172a);
+ border:1px solid #293957;
+ border-radius:15px;
+ padding:22px;
 }
-.card h2{font-size:17px;margin:0 0 15px}
-.price{font-size:27px;color:#a58aff;font-weight:bold}
-.muted{color:#9ba4bd;font-size:12px;margin-top:8px}
-.panel{margin-top:18px}
-.panel h2{font-size:19px;margin:0 0 17px}
-select{
- background:#202943;color:white;border:1px solid #39415d;
- border-radius:8px;padding:12px;font-size:14px;
- width:100%;max-width:260px;
-}
-.chartbox{
- width:100%;height:500px;margin-top:15px;
- border-radius:10px;overflow:hidden;background:#080b18;
-}
-#tv_chart{width:100%;height:100%}
-.indicators{
- display:grid;
- grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
- gap:12px;
-}
-.indicator{
- background:#202943;padding:15px;border-radius:10px;
-}
-.indicator strong{display:block;color:#a58aff;margin-bottom:8px}
-.notice{
- color:#9ba4bd;font-size:12px;line-height:1.7;
- margin-top:18px;
-}
-footer{
- text-align:center;padding:25px;
- color:#77819a;font-size:12px;
-}
-@media(max-width:600px){
- header{padding:19px}
- .container{padding:13px}
- .chartbox{height:420px}
- .status{font-size:13px}
+.market-name{color:#a8b7d8;font-size:14px;font-weight:bold}
+.price{font-size:30px;font-weight:bold;margin:15px 0}
+.change{font-size:14px;color:#9ba9c8}
+.feed-status{margin-top:17px;font-size:12px;color:#ffbf57}
+.update{text-align:center;color:#8291af;font-size:12px;margin-top:18px}
+.footer{text-align:center;color:#71809f;font-size:12px;margin-top:28px;line-height:2}
+@media(min-width:600px){
+ .market-grid{grid-template-columns:repeat(3,1fr)}
 }
 </style>
 </head>
 
 <body>
+<div class="container">
 
 <header>
  <h1>AARADHYA TRADING</h1>
- <div class="subtitle">PREMIUM INDIAN MARKET MONITOR</div>
+ <p>LIVE MARKET DATA DISPLAY</p>
 </header>
 
-<main class="container">
+<div class="status">
+ <div>
+  <div class="status-label">MARKET CONNECTION</div>
+  <div class="status-value" id="connection">CHECKING...</div>
+ </div>
+ <button class="refresh" onclick="loadMarket()">REFRESH</button>
+</div>
 
- <section class="status">
-  <div>
-   <span class="dot" id="statusDot"></span>
-   <span id="connection">Checking backend...</span>
-  </div>
-  <div class="muted" id="updated">Last update: --</div>
- </section>
+<div class="market-grid">
 
- <section class="grid">
+ <div class="market-card">
+  <div class="market-name">NIFTY 50</div>
+  <div class="price" id="nifty">--</div>
+  <div class="change" id="niftyChange">Change: --</div>
+  <div class="feed-status" id="niftyStatus">Waiting for live feed</div>
+ </div>
 
-  <div class="card">
-   <h2>NIFTY 50</h2>
-   <div class="price" id="nifty">--</div>
-   <div class="muted" id="niftyInfo">Market data unavailable</div>
-  </div>
+ <div class="market-card">
+  <div class="market-name">BANKNIFTY</div>
+  <div class="price" id="banknifty">--</div>
+  <div class="change" id="bankniftyChange">Change: --</div>
+  <div class="feed-status" id="bankniftyStatus">Waiting for live feed</div>
+ </div>
 
-  <div class="card">
-   <h2>BANKNIFTY</h2>
-   <div class="price" id="banknifty">--</div>
-   <div class="muted" id="bankInfo">Market data unavailable</div>
-  </div>
+ <div class="market-card">
+  <div class="market-name">SENSEX</div>
+  <div class="price" id="sensex">--</div>
+  <div class="change" id="sensexChange">Change: --</div>
+  <div class="feed-status" id="sensexStatus">Waiting for live feed</div>
+ </div>
 
-  <div class="card">
-   <h2>SENSEX</h2>
-   <div class="price" id="sensex">--</div>
-   <div class="muted" id="sensexInfo">Market data unavailable</div>
-  </div>
+</div>
 
- </section>
+<div class="update" id="lastUpdate">Last update: --</div>
 
- <section class="panel">
-  <h2>Market Chart</h2>
+<div class="footer">
+ AARADHYA TRADING V3.0.0<br>
+ READ ONLY MARKET DISPLAY<br>
+ NO DEMO PRICES | NO ORDER PLACEMENT
+</div>
 
-  <select id="symbol" onchange="changeChart()">
-   <option value="NSE:NIFTY">NIFTY 50</option>
-   <option value="NSE:BANKNIFTY">BANKNIFTY</option>
-   <option value="BSE:SENSEX">SENSEX</option>
-  </select>
-
-  <div class="chartbox">
-   <div id="tv_chart"></div>
-  </div>
- </section>
-
- <section class="panel">
-  <h2>Technical Indicators</h2>
-
-  <div class="indicators">
-   <div class="indicator">
-    <strong>EMA 9</strong>
-    <span id="ema9">Unavailable</span>
-   </div>
-
-   <div class="indicator">
-    <strong>EMA 21</strong>
-    <span id="ema21">Unavailable</span>
-   </div>
-
-   <div class="indicator">
-    <strong>RSI 14</strong>
-    <span id="rsi">Unavailable</span>
-   </div>
-
-   <div class="indicator">
-    <strong>MACD</strong>
-    <span id="macd">Unavailable</span>
-   </div>
-  </div>
-
-  <p class="notice">
-   Technical indicator values require valid candle data from
-   an authorized data source. No fabricated values are displayed.
-  </p>
- </section>
-
- <section class="panel">
-  <h2>Backend Information</h2>
-  <div class="muted" id="backend">Checking server...</div>
-  <div class="muted" id="feed">Market feed: Not connected</div>
-  <div class="muted">Random prices: Disabled</div>
-  <div class="muted">Demo prices: Disabled</div>
-  <div class="muted">Real orders: Disabled</div>
- </section>
-
- <p class="notice">
-  AARADHYA TRADING is a market data display interface.
-  TradingView charts are externally provided. Chart display
-  does not mean that the application's own backend has a live feed.
-  Data availability and delays depend on the provider.
- </p>
-
-</main>
-
-<footer>
- AARADHYA TRADING · MARKET MONITOR
-</footer>
+</div>
 
 <script>
-const marketElements = {
- "NIFTY 50": {
-  price:"nifty",info:"niftyInfo"
+const elements={
+ "NIFTY 50":{
+  price:"nifty",
+  change:"niftyChange",
+  status:"niftyStatus"
  },
- "BANKNIFTY": {
-  price:"banknifty",info:"bankInfo"
+ "BANKNIFTY":{
+  price:"banknifty",
+  change:"bankniftyChange",
+  status:"bankniftyStatus"
  },
- "SENSEX": {
-  price:"sensex",info:"sensexInfo"
+ "SENSEX":{
+  price:"sensex",
+  change:"sensexChange",
+  status:"sensexStatus"
  }
 };
 
-function changeChart(){
- const symbol=document.getElementById("symbol").value;
- const container=document.getElementById("tv_chart");
+function setText(id,value){
+ document.getElementById(id).textContent=value;
+}
 
- container.innerHTML="";
-
- const wrapper=document.createElement("div");
- wrapper.className="tradingview-widget-container";
- wrapper.style.height="100%";
- wrapper.style.width="100%";
-
- const widget=document.createElement("div");
- widget.className="tradingview-widget-container__widget";
- widget.style.height="100%";
- widget.style.width="100%";
-
- const script=document.createElement("script");
- script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
- script.async=true;
-
- script.innerHTML=JSON.stringify({
-  autosize:true,
-  symbol:symbol,
-  interval:"5",
-  timezone:"Asia/Kolkata",
-  theme:"dark",
-  style:"1",
-  locale:"en",
-  allow_symbol_change:true,
-  calendar:false,
-  support_host:"https://www.tradingview.com"
+function formatPrice(value){
+ if(typeof value!=="number" || !Number.isFinite(value)){
+  return "--";
+ }
+ return value.toLocaleString("en-IN",{
+  minimumFractionDigits:2,
+  maximumFractionDigits:2
  });
-
- wrapper.appendChild(widget);
- wrapper.appendChild(script);
- container.appendChild(wrapper);
 }
 
-async function updateStatus(){
+async function loadMarket(){
+ setText("connection","CHECKING...");
+
  try{
-  const response=await fetch("/api/status");
-  if(!response.ok)throw new Error("Server error");
-
-  const data=await response.json();
-
-  document.getElementById("connection").textContent=
-   data.liveDataConnected
-   ?"Backend online · Feed connected"
-   :"Backend online · Live feed not connected";
-
-  document.getElementById("statusDot").style.background=
-   data.liveDataConnected?"#20d69a":"#ff637d";
-
-  document.getElementById("updated").textContent=
-   "Last update: "+(data.lastUpdate||"--");
-
-  document.getElementById("backend").textContent=
-   "Backend: "+data.status;
-
-  document.getElementById("feed").textContent=
-   "Data mode: "+data.dataMode;
-
- }catch(error){
-  document.getElementById("connection").textContent=
-   "Backend disconnected";
-  document.getElementById("statusDot").style.background="#ff637d";
-  document.getElementById("backend").textContent="Server unavailable";
- }
-}
-
-async function updateMarkets(){
- try{
-  const response=await fetch("/api/markets");
-  if(!response.ok)throw new Error("Market API error");
+  const response=await fetch("/api/market",{cache:"no-store"});
+  if(!response.ok) throw new Error("API unavailable");
 
   const result=await response.json();
 
-  result.markets.forEach(market=>{
-   const item=marketElements[market.name];
-   if(!item)return;
+  for(const [name,ids] of Object.entries(elements)){
+   const item=result.data?.[name];
 
-   document.getElementById(item.price).textContent=
-    market.price===null
-    ?"--"
-    :Number(market.price).toLocaleString("en-IN");
-
-   document.getElementById(item.info).textContent=
-    market.change===null
-    ?"Market data unavailable"
-    :"Change: "+market.change;
-  });
-
- }catch(error){
-  console.log("Market data unavailable");
- }
-}
-
-async function updateIndicators(){
- try{
-  const symbol=document.getElementById("symbol").value;
-  const names={
-   "NSE:NIFTY":"NIFTY 50",
-   "NSE:BANKNIFTY":"BANKNIFTY",
-   "BSE:SENSEX":"SENSEX"
-  };
-
-  const response=await fetch(
-   "/api/market/"+encodeURIComponent(names[symbol])
-  );
-
-  if(!response.ok)return;
-
-  const result=await response.json();
-  const data=result.indicators;
-
-  if(!data||!data.available){
-   ["ema9","ema21","rsi","macd"].forEach(id=>{
-    document.getElementById(id).textContent="Unavailable";
-   });
-   return;
+   if(item && item.connected===true){
+    setText(ids.price,formatPrice(item.price));
+    setText(ids.change,"Change: "+formatPrice(item.change));
+    setText(ids.status,"LIVE FEED CONNECTED");
+   }else{
+    setText(ids.price,"--");
+    setText(ids.change,"Change: --");
+    setText(ids.status,"WAITING FOR LIVE FEED");
+   }
   }
 
-  document.getElementById("ema9").textContent=data.ema9??"--";
-  document.getElementById("ema21").textContent=data.ema21??"--";
-  document.getElementById("rsi").textContent=data.rsi14??"--";
-  document.getElementById("macd").textContent=
-   data.macd?data.macd.difference:"--";
+  setText(
+   "connection",
+   result.connected===true
+    ?"LIVE DATA CONNECTED"
+    :"LIVE DATA NOT CONNECTED"
+  );
+
+  setText(
+   "lastUpdate",
+   "Last update: "+
+   (result.lastUpdate
+    ?new Date(result.lastUpdate).toLocaleString()
+    :"--")
+  );
 
  }catch(error){
-  console.log("Indicator data unavailable");
+  setText("connection","SERVER CONNECTION ERROR");
+
+  for(const ids of Object.values(elements)){
+   setText(ids.price,"--");
+   setText(ids.change,"Change: --");
+   setText(ids.status,"DATA UNAVAILABLE");
+  }
+
+  setText("lastUpdate","Last update: --");
  }
 }
 
-function refresh(){
- updateStatus();
- updateMarkets();
- updateIndicators();
-}
-
-changeChart();
-refresh();
-setInterval(refresh,10000);
+loadMarket();
+setInterval(loadMarket,3000);
 </script>
 
 </body>
