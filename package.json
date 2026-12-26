@@ -2,7 +2,7 @@
 {
   "name": "aaradhya-trading",
   "version": "3.0.0",
-  "description": "AARADHYA TRADING Live Market Analysis Dashboard",
+  "description": "AARADHYA TRADING Live Market Display",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
