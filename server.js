@@ -3,6 +3,7 @@ require("dotenv").config();
 
 const express = require("express");
 const path = require("path");
+const util = require("util");
 const { SmartAPI, WebSocketV2 } = require("smartapi-javascript");
 const { authenticator } = require("otplib");
 
@@ -10,7 +11,7 @@ const app = express();
 const PORT = Number(process.env.PORT) || 10000;
 
 const PROJECT = "AARADHYA TRADING";
-const VERSION = "20.0.0";
+const VERSION = "20.1.0";
 
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -56,32 +57,39 @@ let stopped = false;
 let socketGeneration = 0;
 
 // ---------------------------
-// ERROR HANDLING
+// SAFE ERROR DIAGNOSTICS
 // ---------------------------
 
 function safeError(error) {
-  const response = error?.response?.data || {};
+  const responseData = error?.response?.data;
 
   lastErrorCode =
-    response.errorcode ||
-    response.errorCode ||
+    responseData?.errorcode ||
+    responseData?.errorCode ||
     error?.code ||
     null;
 
   lastError =
-    response.message ||
+    responseData?.message ||
     error?.message ||
     "Unknown Angel One error";
 
-  console.error("ANGEL ERROR:", {
+  console.error("ANGEL ERROR DIAGNOSTIC:", {
+    name: error?.name || null,
     message: lastError,
-    errorcode: lastErrorCode,
-    httpStatus: error?.response?.status || null
+    code: lastErrorCode,
+    httpStatus: error?.response?.status || null,
+    responseType: typeof responseData,
+    responseKeys:
+      responseData && typeof responseData === "object"
+        ? Object.keys(responseData)
+        : [],
+    networkCode: error?.cause?.code || null
   });
 }
 
 // ---------------------------
-// EMA SIGNAL
+// EMA
 // ---------------------------
 
 function ema(values, period) {
@@ -101,6 +109,10 @@ function ema(values, period) {
 
   return result;
 }
+
+// ---------------------------
+// SIGNAL
+// ---------------------------
 
 function updateSignal(market) {
   if (market.ticks.length < 21) {
@@ -176,7 +188,6 @@ function handleTick(data) {
 
     if (!Number.isFinite(rawPrice) || rawPrice <= 0) return;
 
-    // SmartAPI index prices are generally supplied in paise.
     const price = rawPrice > 100000
       ? rawPrice / 100
       : rawPrice;
@@ -227,7 +238,7 @@ function handleTick(data) {
 }
 
 // ---------------------------
-// CLOSE SOCKET
+// SOCKET CLOSE
 // ---------------------------
 
 function closeSocket() {
@@ -248,7 +259,7 @@ function closeSocket() {
 }
 
 // ---------------------------
-// WEBSOCKET CONNECTION
+// WEBSOCKET
 // ---------------------------
 
 async function connectSocket(session) {
@@ -342,7 +353,7 @@ async function connectSocket(session) {
 }
 
 // ---------------------------
-// ANGEL ONE LOGIN
+// ANGEL LOGIN
 // ---------------------------
 
 async function startConnection() {
@@ -373,6 +384,7 @@ async function startConnection() {
     const apiKey = process.env.ANGEL_API_KEY.trim();
     const clientId = process.env.ANGEL_CLIENT_ID.trim();
     const pin = process.env.ANGEL_PIN.trim();
+
     const secret = process.env.ANGEL_TOTP_SECRET
       .replace(/\s+/g, "")
       .toUpperCase();
@@ -401,31 +413,61 @@ async function startConnection() {
       throw new Error("Angel One SDK login request failed");
     }
 
-    // Do not log JWT, refresh token or feed token.
     console.log("ANGEL RESPONSE TYPE:", typeof response);
 
-    console.log("ANGEL RESPONSE KEYS:",
-      response && typeof response === "object"
-        ? Object.keys(response)
-        : "NO OBJECT"
+    console.log(
+      "ANGEL RESPONSE CLASS:",
+      response?.constructor?.name || "unknown"
     );
 
-    if (!response || typeof response !== "object") {
-      throw new Error(
-        "Angel SDK returned no valid response"
+    console.log(
+      "ANGEL RESPONSE PROPERTIES:",
+      response && typeof response === "object"
+        ? Object.getOwnPropertyNames(response)
+        : []
+    );
+
+    console.log(
+      "ANGEL RESPONSE INSPECT:",
+      util.inspect(response, {
+        depth: 3,
+        colors: false,
+        maxArrayLength: 10
+      })
+    );
+
+    if (
+      !response ||
+      typeof response !== "object" ||
+      Array.isArray(response) ||
+      Object.keys(response).length === 0
+    ) {
+      lastError = "Angel SDK returned an empty response";
+      lastErrorCode = null;
+
+      console.error(
+        "ANGEL EMPTY RESPONSE: SDK did not provide login details."
       );
+
+      throw new Error(lastError);
     }
 
     console.log("ANGEL LOGIN DIAGNOSTIC:", {
       status: response.status,
       message: response.message,
-      errorcode: response.errorcode,
+      errorcode: response.errorcode || response.errorCode || null,
       dataPresent: !!response.data
     });
 
     if (response.status !== true || !response.data) {
-      lastErrorCode = response.errorcode || null;
-      lastError = response.message || "Angel One login rejected";
+      lastErrorCode =
+        response.errorcode ||
+        response.errorCode ||
+        null;
+
+      lastError =
+        response.message ||
+        "Angel One login rejected";
 
       throw new Error(lastError);
     }
