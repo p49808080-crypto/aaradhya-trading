@@ -3,15 +3,15 @@ require("dotenv").config();
 
 const express = require("express");
 const path = require("path");
-const util = require("util");
-const { SmartAPI, WebSocketV2 } = require("smartapi-javascript");
+const os = require("os");
+const { WebSocketV2 } = require("smartapi-javascript");
 const { authenticator } = require("otplib");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 10000;
 
 const PROJECT = "AARADHYA TRADING";
-const VERSION = "20.1.0";
+const VERSION = "20.2.0";
 
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -48,7 +48,6 @@ let lastLogin = null;
 let lastError = null;
 let lastErrorCode = null;
 
-let smartApi = null;
 let socket = null;
 let reconnectTimer = null;
 let reconnectDelay = 30000;
@@ -57,33 +56,66 @@ let stopped = false;
 let socketGeneration = 0;
 
 // ---------------------------
-// SAFE ERROR DIAGNOSTICS
+// NETWORK DETAILS
+// ---------------------------
+
+function getLocalNetworkDetails() {
+  const interfaces = os.networkInterfaces();
+
+  for (const entries of Object.values(interfaces)) {
+    for (const item of entries || []) {
+      if (
+        item.family === "IPv4" &&
+        !item.internal
+      ) {
+        return {
+          localIP: item.address,
+          mac: item.mac || "00:00:00:00:00:00"
+        };
+      }
+    }
+  }
+
+  return {
+    localIP: "127.0.0.1",
+    mac: "00:00:00:00:00:00"
+  };
+}
+
+async function getPublicIP() {
+  if (process.env.ANGEL_PUBLIC_IP) {
+    return process.env.ANGEL_PUBLIC_IP.trim();
+  }
+
+  const response = await fetch(
+    "https://api.ipify.org?format=json",
+    { signal: AbortSignal.timeout(10000) }
+  );
+
+  if (!response.ok) {
+    throw new Error("Could not detect Render public IP");
+  }
+
+  const result = await response.json();
+
+  if (!result.ip) {
+    throw new Error("Public IP unavailable");
+  }
+
+  return result.ip;
+}
+
+// ---------------------------
+// ERROR HANDLER
 // ---------------------------
 
 function safeError(error) {
-  const responseData = error?.response?.data;
+  lastError = error?.message || "Unknown error";
+  lastErrorCode = error?.code || null;
 
-  lastErrorCode =
-    responseData?.errorcode ||
-    responseData?.errorCode ||
-    error?.code ||
-    null;
-
-  lastError =
-    responseData?.message ||
-    error?.message ||
-    "Unknown Angel One error";
-
-  console.error("ANGEL ERROR DIAGNOSTIC:", {
-    name: error?.name || null,
+  console.error("ANGEL ERROR:", {
     message: lastError,
     code: lastErrorCode,
-    httpStatus: error?.response?.status || null,
-    responseType: typeof responseData,
-    responseKeys:
-      responseData && typeof responseData === "object"
-        ? Object.keys(responseData)
-        : [],
     networkCode: error?.cause?.code || null
   });
 }
@@ -206,7 +238,11 @@ function handleTick(data) {
 
     if (Number.isFinite(rawClose) && rawClose > 0) {
       market.previousClose = Number(
-        (rawClose > 100000 ? rawClose / 100 : rawClose).toFixed(2)
+        (
+          rawClose > 100000
+            ? rawClose / 100
+            : rawClose
+        ).toFixed(2)
       );
     }
 
@@ -353,7 +389,7 @@ async function connectSocket(session) {
 }
 
 // ---------------------------
-// ANGEL LOGIN
+// DIRECT ANGEL REST LOGIN
 // ---------------------------
 
 async function startConnection() {
@@ -379,7 +415,7 @@ async function startConnection() {
       );
     }
 
-    console.log("ANGEL LOGIN STARTED");
+    console.log("ANGEL REST LOGIN STARTED");
 
     const apiKey = process.env.ANGEL_API_KEY.trim();
     const clientId = process.env.ANGEL_CLIENT_ID.trim();
@@ -391,92 +427,92 @@ async function startConnection() {
 
     authenticator.options = {
       step: 30,
-      digits: 6
+      digits: 6,
+      window: 1
     };
 
     const totp = authenticator.generate(secret);
 
-    smartApi = new SmartAPI({
-      api_key: apiKey
+    const network = getLocalNetworkDetails();
+    const publicIP = await getPublicIP();
+
+    const localIP =
+      process.env.ANGEL_LOCAL_IP?.trim() ||
+      network.localIP;
+
+    const macAddress =
+      process.env.ANGEL_MAC_ADDRESS?.trim() ||
+      network.mac;
+
+    console.log("ANGEL NETWORK DETAILS:", {
+      localIP,
+      publicIP,
+      macAvailable: !!macAddress
     });
+
+    const loginResponse = await fetch(
+      "https://apiconnect.angelone.in/rest/auth/angelbroking/user/v1/loginByPassword",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "X-UserType": "USER",
+          "X-SourceID": "WEB",
+          "X-ClientLocalIP": localIP,
+          "X-ClientPublicIP": publicIP,
+          "X-MACAddress": macAddress,
+          "X-PrivateKey": apiKey
+        },
+        body: JSON.stringify({
+          clientcode: clientId,
+          password: pin,
+          totp: totp
+        }),
+        signal: AbortSignal.timeout(20000)
+      }
+    );
+
+    const responseText = await loginResponse.text();
 
     let response;
 
     try {
-      response = await smartApi.generateSession(
-        clientId,
-        pin,
-        totp
+      response = JSON.parse(responseText);
+    } catch (_) {
+      throw new Error(
+        "Angel login returned non-JSON response. HTTP " +
+        loginResponse.status
       );
-    } catch (error) {
-      safeError(error);
-      throw new Error("Angel One SDK login request failed");
     }
 
-    console.log("ANGEL RESPONSE TYPE:", typeof response);
-
-    console.log(
-      "ANGEL RESPONSE CLASS:",
-      response?.constructor?.name || "unknown"
-    );
-
-    console.log(
-      "ANGEL RESPONSE PROPERTIES:",
-      response && typeof response === "object"
-        ? Object.getOwnPropertyNames(response)
-        : []
-    );
-
-    console.log(
-      "ANGEL RESPONSE INSPECT:",
-      util.inspect(response, {
-        depth: 3,
-        colors: false,
-        maxArrayLength: 10
-      })
-    );
-
-    if (
-      !response ||
-      typeof response !== "object" ||
-      Array.isArray(response) ||
-      Object.keys(response).length === 0
-    ) {
-      lastError = "Angel SDK returned an empty response";
-      lastErrorCode = null;
-
-      console.error(
-        "ANGEL EMPTY RESPONSE: SDK did not provide login details."
-      );
-
-      throw new Error(lastError);
-    }
-
-    console.log("ANGEL LOGIN DIAGNOSTIC:", {
+    console.log("ANGEL LOGIN RESULT:", {
+      httpStatus: loginResponse.status,
       status: response.status,
-      message: response.message,
-      errorcode: response.errorcode || response.errorCode || null,
+      message: response.message || null,
+      errorcode: response.errorcode || null,
       dataPresent: !!response.data
     });
 
-    if (response.status !== true || !response.data) {
-      lastErrorCode =
-        response.errorcode ||
-        response.errorCode ||
-        null;
+    if (
+      !loginResponse.ok ||
+      response.status !== true ||
+      !response.data
+    ) {
+      lastErrorCode = response.errorcode || null;
 
-      lastError =
+      throw new Error(
         response.message ||
-        "Angel One login rejected";
-
-      throw new Error(lastError);
+        "Angel One login failed. HTTP " +
+        loginResponse.status
+      );
     }
 
     const session = response.data;
 
     if (!session.jwtToken || !session.feedToken) {
       throw new Error(
-        "JWT or Feed Token missing in login response"
+        "Angel login successful but JWT or Feed Token missing"
       );
     }
 
@@ -485,7 +521,7 @@ async function startConnection() {
     lastError = null;
     lastErrorCode = null;
 
-    console.log("ANGEL LOGIN SUCCESSFUL");
+    console.log("ANGEL REST LOGIN SUCCESSFUL");
 
     await connectSocket(session);
 
@@ -493,9 +529,7 @@ async function startConnection() {
     loginConnected = false;
     websocketConnected = false;
 
-    if (!lastError || lastError === "Angel One login rejected") {
-      lastError = error.message;
-    }
+    safeError(error);
 
     console.error("ANGEL STARTUP ERROR:", lastError);
 
@@ -630,6 +664,7 @@ const server = app.listen(PORT, "0.0.0.0", () => {
   console.log("--------------------------------");
   console.log(PROJECT + " V" + VERSION);
   console.log("Server running on " + PORT);
+  console.log("DIRECT ANGEL REST LOGIN");
   console.log("READ ONLY MODE");
   console.log("REAL ORDERS DISABLED");
   console.log("--------------------------------");
