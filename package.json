@@ -1,15 +1,14 @@
 
 {
   "name": "aaradhya-trading",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "description": "AARADHYA TRADING Read Only Market Dashboard",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.21.2",
     "cors": "^2.8.5",
-    "dotenv": "^16.4.7"
+    "express": "^4.21.2"
   }
 }
