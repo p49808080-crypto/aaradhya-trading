@@ -11,7 +11,8 @@ const app = express();
 const PORT = Number(process.env.PORT) || 10000;
 
 const PROJECT = "AARADHYA TRADING";
-const VERSION = "20.2.0";
+const VERSION = "20.3.0";
+const ANGEL_HOST = "https://apiconnect.angelone.in";
 
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -47,27 +48,24 @@ let websocketConnected = false;
 let lastLogin = null;
 let lastError = null;
 let lastErrorCode = null;
-
 let socket = null;
 let reconnectTimer = null;
 let reconnectDelay = 30000;
 let loginInProgress = false;
 let stopped = false;
 let socketGeneration = 0;
+let session = null;
 
-// ---------------------------
-// NETWORK DETAILS
-// ---------------------------
+// -------------------------
+// NETWORK
+// -------------------------
 
 function getLocalNetworkDetails() {
   const interfaces = os.networkInterfaces();
 
   for (const entries of Object.values(interfaces)) {
     for (const item of entries || []) {
-      if (
-        item.family === "IPv4" &&
-        !item.internal
-      ) {
+      if (item.family === "IPv4" && !item.internal) {
         return {
           localIP: item.address,
           mac: item.mac || "00:00:00:00:00:00"
@@ -93,7 +91,7 @@ async function getPublicIP() {
   );
 
   if (!response.ok) {
-    throw new Error("Could not detect Render public IP");
+    throw new Error("Public IP detection failed");
   }
 
   const result = await response.json();
@@ -105,24 +103,23 @@ async function getPublicIP() {
   return result.ip;
 }
 
-// ---------------------------
-// ERROR HANDLER
-// ---------------------------
+// -------------------------
+// ERROR
+// -------------------------
 
 function safeError(error) {
   lastError = error?.message || "Unknown error";
-  lastErrorCode = error?.code || null;
+  lastErrorCode = error?.cause?.code || error?.code || null;
 
   console.error("ANGEL ERROR:", {
     message: lastError,
-    code: lastErrorCode,
-    networkCode: error?.cause?.code || null
+    code: lastErrorCode
   });
 }
 
-// ---------------------------
+// -------------------------
 // EMA
-// ---------------------------
+// -------------------------
 
 function ema(values, period) {
   if (values.length < period) return null;
@@ -142,9 +139,9 @@ function ema(values, period) {
   return result;
 }
 
-// ---------------------------
+// -------------------------
 // SIGNAL
-// ---------------------------
+// -------------------------
 
 function updateSignal(market) {
   if (market.ticks.length < 21) {
@@ -156,7 +153,9 @@ function updateSignal(market) {
   const fast = ema(market.ticks, 9);
   const slow = ema(market.ticks, 21);
 
-  if (fast === null || slow === null || slow === 0) return;
+  if (fast === null || slow === null || slow === 0) {
+    return;
+  }
 
   market.ema9 = Number(fast.toFixed(2));
   market.ema21 = Number(slow.toFixed(2));
@@ -175,9 +174,9 @@ function updateSignal(market) {
   }
 }
 
-// ---------------------------
+// -------------------------
 // TICK HANDLER
-// ---------------------------
+// -------------------------
 
 function handleTick(data) {
   try {
@@ -238,11 +237,9 @@ function handleTick(data) {
 
     if (Number.isFinite(rawClose) && rawClose > 0) {
       market.previousClose = Number(
-        (
-          rawClose > 100000
-            ? rawClose / 100
-            : rawClose
-        ).toFixed(2)
+        (rawClose > 100000
+          ? rawClose / 100
+          : rawClose).toFixed(2)
       );
     }
 
@@ -252,11 +249,7 @@ function handleTick(data) {
       );
 
       market.changePercent = Number(
-        (
-          market.change /
-          market.previousClose *
-          100
-        ).toFixed(2)
+        (market.change / market.previousClose * 100).toFixed(2)
       );
     }
 
@@ -273,13 +266,12 @@ function handleTick(data) {
   }
 }
 
-// ---------------------------
-// SOCKET CLOSE
-// ---------------------------
+// -------------------------
+// SOCKET
+// -------------------------
 
 function closeSocket() {
   const oldSocket = socket;
-
   socket = null;
   websocketConnected = false;
 
@@ -294,21 +286,17 @@ function closeSocket() {
   }
 }
 
-// ---------------------------
-// WEBSOCKET
-// ---------------------------
-
-async function connectSocket(session) {
+async function connectSocket(currentSession) {
   const generation = ++socketGeneration;
 
   closeSocket();
 
   try {
     const newSocket = new WebSocketV2({
-      jwttoken: session.jwtToken,
+      jwttoken: currentSession.jwtToken,
       apikey: process.env.ANGEL_API_KEY.trim(),
       clientcode: process.env.ANGEL_CLIENT_ID.trim(),
-      feedtype: session.feedToken
+      feedtype: currentSession.feedToken
     });
 
     socket = newSocket;
@@ -324,8 +312,8 @@ async function connectSocket(session) {
     newSocket.on("error", error => {
       if (generation !== socketGeneration) return;
 
-      websocketConnected = false;
       safeError(error);
+      websocketConnected = false;
       scheduleReconnect();
     });
 
@@ -388,9 +376,9 @@ async function connectSocket(session) {
   }
 }
 
-// ---------------------------
-// DIRECT ANGEL REST LOGIN
-// ---------------------------
+// -------------------------
+// ANGEL LOGIN
+// -------------------------
 
 async function startConnection() {
   if (stopped || loginInProgress) return;
@@ -451,7 +439,8 @@ async function startConnection() {
     });
 
     const loginResponse = await fetch(
-      "https://apiconnect.angelone.in/rest/auth/angelbroking/user/v1/loginByPassword",
+      ANGEL_HOST +
+      "/rest/auth/angelbroking/user/v1/loginByPassword",
       {
         method: "POST",
         headers: {
@@ -475,45 +464,39 @@ async function startConnection() {
 
     const responseText = await loginResponse.text();
 
-    let response;
+    let result;
 
     try {
-      response = JSON.parse(responseText);
+      result = JSON.parse(responseText);
     } catch (_) {
       throw new Error(
-        "Angel login returned non-JSON response. HTTP " +
+        "Angel returned non-JSON response. HTTP " +
         loginResponse.status
       );
     }
 
     console.log("ANGEL LOGIN RESULT:", {
       httpStatus: loginResponse.status,
-      status: response.status,
-      message: response.message || null,
-      errorcode: response.errorcode || null,
-      dataPresent: !!response.data
+      status: result.status,
+      message: result.message || null,
+      errorcode: result.errorcode || null,
+      dataPresent: !!result.data
     });
 
     if (
       !loginResponse.ok ||
-      response.status !== true ||
-      !response.data
+      result.status !== true ||
+      !result.data
     ) {
-      lastErrorCode = response.errorcode || null;
-
       throw new Error(
-        response.message ||
-        "Angel One login failed. HTTP " +
-        loginResponse.status
+        result.message || "Angel login failed"
       );
     }
 
-    const session = response.data;
+    session = result.data;
 
     if (!session.jwtToken || !session.feedToken) {
-      throw new Error(
-        "Angel login successful but JWT or Feed Token missing"
-      );
+      throw new Error("JWT or Feed Token missing");
     }
 
     loginConnected = true;
@@ -540,9 +523,9 @@ async function startConnection() {
   }
 }
 
-// ---------------------------
+// -------------------------
 // RECONNECT
-// ---------------------------
+// -------------------------
 
 function scheduleReconnect() {
   if (stopped || reconnectTimer) return;
@@ -568,14 +551,12 @@ function scheduleReconnect() {
   }
 }
 
-// ---------------------------
+// -------------------------
 // API ROUTES
-// ---------------------------
+// -------------------------
 
 app.get("/", (req, res) => {
-  res.sendFile(
-    path.join(__dirname, "public", "index.html")
-  );
+  res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
 app.get("/api", (req, res) => {
@@ -591,6 +572,29 @@ app.get("/api/health", (req, res) => {
     status: "OK",
     uptime: process.uptime()
   });
+});
+
+// ANGEL CONNECTIVITY TEST
+app.get("/api/angel-connectivity", async (req, res) => {
+  try {
+    const response = await fetch(
+      ANGEL_HOST,
+      { signal: AbortSignal.timeout(12000) }
+    );
+
+    res.json({
+      reachable: true,
+      httpStatus: response.status,
+      endpoint: "ANGEL_IPV4"
+    });
+
+  } catch (error) {
+    res.json({
+      reachable: false,
+      error: error.message,
+      code: error.cause?.code || error.code || null
+    });
+  }
 });
 
 app.get("/api/status", (req, res) => {
@@ -656,15 +660,15 @@ app.get("/api/signals", (req, res) => {
   });
 });
 
-// ---------------------------
+// -------------------------
 // SERVER START
-// ---------------------------
+// -------------------------
 
 const server = app.listen(PORT, "0.0.0.0", () => {
   console.log("--------------------------------");
   console.log(PROJECT + " V" + VERSION);
   console.log("Server running on " + PORT);
-  console.log("DIRECT ANGEL REST LOGIN");
+  console.log("ANGEL IPV4 REST API");
   console.log("READ ONLY MODE");
   console.log("REAL ORDERS DISABLED");
   console.log("--------------------------------");
@@ -672,9 +676,9 @@ const server = app.listen(PORT, "0.0.0.0", () => {
   startConnection();
 });
 
-// ---------------------------
+// -------------------------
 // SHUTDOWN
-// ---------------------------
+// -------------------------
 
 function shutdown() {
   if (stopped) return;
