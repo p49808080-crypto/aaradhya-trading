@@ -1,6 +1,7 @@
 
 const express = require("express");
 const cors = require("cors");
+require("dotenv").config();
 
 const app = express();
 const PORT = process.env.PORT || 10000;
@@ -8,11 +9,15 @@ const PORT = process.env.PORT || 10000;
 const PROJECT = "AARADHYA TRADING";
 const VERSION = "5.0.0";
 
+const markets = [
+  "NIFTY 50",
+  "BANKNIFTY",
+  "SENSEX"
+];
+
 app.use(cors());
 app.use(express.json());
 app.use(express.static("public"));
-
-const markets = ["NIFTY 50", "BANKNIFTY", "SENSEX"];
 
 const marketData = Object.fromEntries(
   markets.map(name => [
@@ -28,54 +33,37 @@ const marketData = Object.fromEntries(
   ])
 );
 
-function getConnectionStatus() {
-  return markets.every(
-    name => marketData[name].connected
-  );
-}
-
 app.get("/", (req, res) => {
-  res.sendFile(__dirname + "/public/index.html");
+  res.sendFile(
+    __dirname + "/public/index.html"
+  );
 });
 
 app.get("/api/status", (req, res) => {
-  const connected = getConnectionStatus();
-
   res.json({
     status: "online",
     project: PROJECT,
     version: VERSION,
     mode: "READ_ONLY",
-    dataMode: connected
-      ? "LIVE_DATA"
-      : "LIVE_DATA_NOT_CONNECTED",
+    dataMode: "LIVE_DATA_NOT_CONNECTED",
     markets,
-    liveDataConnected: connected,
+    liveDataConnected: false,
     randomPricesEnabled: false,
     demoPricesEnabled: false,
     realOrdersEnabled: false,
     tradingSignalsEnabled: false,
-    lastUpdate: connected
-      ? Math.max(
-          ...markets.map(
-            name => marketData[name].timestamp || 0
-          )
-        )
-      : null
+    lastUpdate: null
   });
 });
 
 app.get("/api/market", (req, res) => {
-  const connected = getConnectionStatus();
-
   res.json({
     project: PROJECT,
-    provider: "External verified feed required",
-    connected,
+    version: VERSION,
+    provider: "Not connected",
+    connected: false,
     data: marketData,
-    message: connected
-      ? "Market feed connected"
-      : "No verified live market feed connected"
+    message: "Waiting for an approved live data provider"
   });
 });
 
