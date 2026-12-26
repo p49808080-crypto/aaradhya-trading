@@ -1,17 +1,16 @@
 
 const express = require("express");
 const cors = require("cors");
-require("dotenv").config();
 
 const app = express();
 const PORT = process.env.PORT || 10000;
 
+const PROJECT = "AARADHYA TRADING";
+const VERSION = "5.0.0";
+
 app.use(cors());
 app.use(express.json());
 app.use(express.static("public"));
-
-const PROJECT = "AARADHYA TRADING";
-const VERSION = "4.0.0";
 
 const markets = ["NIFTY 50", "BANKNIFTY", "SENSEX"];
 
@@ -21,20 +20,26 @@ const marketData = Object.fromEntries(
     {
       price: null,
       change: null,
+      changePercent: null,
       connected: false,
-      timestamp: null
+      timestamp: null,
+      source: null
     }
   ])
 );
+
+function getConnectionStatus() {
+  return markets.every(
+    name => marketData[name].connected
+  );
+}
 
 app.get("/", (req, res) => {
   res.sendFile(__dirname + "/public/index.html");
 });
 
 app.get("/api/status", (req, res) => {
-  const connected = markets.every(
-    name => marketData[name].connected
-  );
+  const connected = getConnectionStatus();
 
   res.json({
     status: "online",
@@ -48,30 +53,29 @@ app.get("/api/status", (req, res) => {
     liveDataConnected: connected,
     randomPricesEnabled: false,
     demoPricesEnabled: false,
-    candlestickChartEnabled: false,
     realOrdersEnabled: false,
     tradingSignalsEnabled: false,
     lastUpdate: connected
-      ? Math.max(...markets.map(
-          name => marketData[name].timestamp || 0
-        ))
+      ? Math.max(
+          ...markets.map(
+            name => marketData[name].timestamp || 0
+          )
+        )
       : null
   });
 });
 
 app.get("/api/market", (req, res) => {
-  const connected = markets.every(
-    name => marketData[name].connected
-  );
+  const connected = getConnectionStatus();
 
   res.json({
     project: PROJECT,
-    provider: "Angel One SmartAPI",
+    provider: "External verified feed required",
     connected,
     data: marketData,
     message: connected
-      ? "Live market feed connected"
-      : "Waiting for verified live feed"
+      ? "Market feed connected"
+      : "No verified live market feed connected"
   });
 });
 
@@ -104,6 +108,12 @@ app.get("/api/health", (req, res) => {
     status: "healthy",
     project: PROJECT,
     version: VERSION
+  });
+});
+
+app.use((req, res) => {
+  res.status(404).json({
+    error: "API endpoint not found"
   });
 });
 
