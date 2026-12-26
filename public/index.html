@@ -1,200 +1,384 @@
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#080b18">
-<title>AARADHYA TRADING V7.1</title>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d19">
+<title>AARADHYA TRADING V20</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <style>
+:root{color-scheme:dark;--bg:#080d19;--panel:#101a2b;--line:#223149;--muted:#91a0b7;--text:#edf3ff;--green:#20c997;--red:#ff647c;--blue:#64a8ff}
 *{box-sizing:border-box}
-body{
- margin:0;background:#080b18;color:#fff;
- font-family:Arial,sans-serif
-}
-header{
- padding:22px 16px;background:#11182b;
- border-bottom:1px solid #27314a
-}
-h1{margin:0;color:#67a8ff;font-size:23px}
-.subtitle{color:#9baac4;font-size:12px;margin-top:7px}
-.container{max-width:1000px;margin:auto;padding:16px}
-.panel{
- background:#11182b;border:1px solid #27314a;
- border-radius:13px;padding:17px;margin-bottom:15px
-}
-.panel h2{margin:0 0 13px;font-size:17px}
-.status{
- display:inline-block;padding:7px 12px;
- border-radius:7px;background:#392d19;color:#ffc66b;
- font-size:12px;font-weight:bold
-}
-.info{color:#aab6cc;font-size:13px;line-height:1.7}
-.market{
- display:flex;justify-content:space-between;
- align-items:center;padding:15px 0;
- border-bottom:1px solid #27314a;gap:10px
-}
-.market:last-child{border:0}
-.market-name{font-weight:bold}
-.price{font-size:17px;font-weight:bold;color:#fff}
-.signal{
- background:#30364a;color:#c5cce0;
- border-radius:7px;padding:8px 13px;
- font-size:12px;font-weight:bold
-}
-button{
- background:#2469d8;color:white;border:0;
- border-radius:8px;padding:11px 17px;
- font-size:14px;cursor:pointer
-}
-footer{
- color:#77849c;text-align:center;
- font-size:11px;padding:20px
+body{margin:0;background:radial-gradient(circle at 50% -20%,#172b49 0,transparent 42%),var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,Arial,sans-serif}
+.wrap{max-width:1440px;margin:auto;padding:18px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.brand{font-size:22px;font-weight:800;letter-spacing:.08em}
+.brand span{color:var(--blue)}
+.sub,.muted{color:var(--muted)}
+.status{border:1px solid var(--line);border-radius:99px;padding:7px 12px;font-size:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5b942;margin-right:7px}
+.dot.on{background:var(--green);box-shadow:0 0 10px #20c99788}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card,.panel{background:linear-gradient(145deg,#111d30,#0d1625);border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}
+.market-head{display:flex;justify-content:space-between;align-items:center}
+.market-name{font-weight:700}
+.price{font-size:27px;font-weight:800;margin:12px 0 2px;font-variant-numeric:tabular-nums}
+.signal{font-weight:800;font-size:15px}
+.buy{color:var(--green)}
+.sell{color:var(--red)}
+.wait{color:#f5c56a}
+.layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(260px,.8fr);gap:12px;margin-top:12px}
+.panel-title{font-weight:750;margin-bottom:12px}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.toolbar select,.toolbar button{background:#14233a;color:var(--text);border:1px solid #2b3d58;border-radius:8px;padding:8px 10px}
+.toolbar button{cursor:pointer}
+.toolbar button:disabled{opacity:.5}
+#chart{height:420px;width:100%}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.metric{padding:11px;background:#0b1422;border:1px solid #1d2c42;border-radius:10px}
+.metric small{display:block;color:var(--muted);margin-bottom:4px}
+.metric strong{font-size:17px}
+.reason{margin-top:12px;color:var(--muted);font-size:12px;line-height:1.6}
+.notice{margin-top:12px;padding:11px 13px;border:1px solid #594b2a;background:#241e12;color:#e9cf91;border-radius:10px;font-size:12px}
+.footer{color:var(--muted);font-size:11px;text-align:center;margin:18px 0 6px}
+.error{color:var(--red);font-size:12px;white-space:pre-wrap;margin-top:8px}
+@media(max-width:850px){
+.grid{grid-template-columns:1fr}
+.layout{grid-template-columns:1fr}
+#chart{height:340px}
+.price{font-size:24px}
+.wrap{padding:12px}
 }
 </style>
 </head>
-
 <body>
-<header>
-<h1>AARADHYA TRADING</h1>
-<div class="subtitle">VERSION 7.1 | ANGEL ONE READ-ONLY DASHBOARD</div>
+<main class="wrap">
+
+<header class="top">
+<div>
+<div class="brand">AARADHYA <span>TRADING</span> <small style="font-size:11px;color:#91a0b7">V20</small></div>
+<div class="sub">Angel One · Live market analysis · Read-only signals</div>
+</div>
+<div class="status">
+<i id="dot" class="dot"></i>
+<span id="feedStatus">CONNECTING</span>
+</div>
 </header>
 
-<main class="container">
+<section class="grid">
+<article class="card">
+<div class="market-head"><span class="market-name">NIFTY 50</span><span class="muted">NSE</span></div>
+<div id="price-NIFTY" class="price">--</div>
+<div id="signal-NIFTY" class="signal wait">WAIT</div>
+<div id="time-NIFTY" class="muted">Awaiting live tick</div>
+</article>
 
-<section class="panel">
-<h2>Angel One Market Feed</h2>
-<div id="feedStatus" class="status">CHECKING CONNECTION...</div>
-<p id="feedMessage" class="info">Checking server status...</p>
-<p class="info">Provider: ANGEL ONE SMARTAPI</p>
-<p class="info">Mode: READ ONLY</p>
+<article class="card">
+<div class="market-head"><span class="market-name">BANK NIFTY</span><span class="muted">NSE</span></div>
+<div id="price-BANKNIFTY" class="price">--</div>
+<div id="signal-BANKNIFTY" class="signal wait">WAIT</div>
+<div id="time-BANKNIFTY" class="muted">Awaiting live tick</div>
+</article>
+
+<article class="card">
+<div class="market-head"><span class="market-name">SENSEX</span><span class="muted">BSE</span></div>
+<div id="price-SENSEX" class="price">--</div>
+<div id="signal-SENSEX" class="signal wait">WAIT</div>
+<div id="time-SENSEX" class="muted">Awaiting live tick</div>
+</article>
 </section>
 
-<section class="panel">
-<h2>Market Watch</h2>
-<div id="marketList">
-<p class="info">Loading market data...</p>
+<section class="layout">
+<div class="panel">
+<div class="toolbar">
+<strong>Market chart</strong>
+<select id="market">
+<option value="NIFTY">NIFTY 50</option>
+<option value="BANKNIFTY">BANK NIFTY</option>
+<option value="SENSEX">SENSEX</option>
+</select>
+<select id="interval">
+<option value="ONE_MINUTE">1 minute</option>
+<option value="FIVE_MINUTE">5 minutes</option>
+<option value="FIFTEEN_MINUTE">15 minutes</option>
+</select>
+<button id="refresh">Refresh chart</button>
 </div>
+<div id="chart"></div>
+<div id="chartError" class="error"></div>
+</div>
+
+<aside class="panel">
+<div class="panel-title">Signal analysis</div>
+<div class="metrics">
+<div class="metric"><small>Current signal</small><strong id="detailSignal" class="wait">WAIT</strong></div>
+<div class="metric"><small>Signal strength</small><strong id="strength">--</strong></div>
+<div class="metric"><small>EMA 9</small><strong id="ema9">--</strong></div>
+<div class="metric"><small>EMA 21</small><strong id="ema21">--</strong></div>
+<div class="metric"><small>EMA 50</small><strong id="ema50">--</strong></div>
+<div class="metric"><small>RSI 14</small><strong id="rsi">--</strong></div>
+</div>
+
+<div id="reason" class="reason">Waiting for verified live market candles. Signals remain WAIT until enough data is available.</div>
+<div id="lastError" class="error"></div>
+
+<div class="notice">
+READ-ONLY MODE: This dashboard only displays market data and analysis. Real order placement is disabled.
+</div>
+
+<div style="margin-top:12px">
+<button id="reconnect" style="background:#19375b;color:white;border:1px solid #31577e;border-radius:8px;padding:9px 12px;width:100%">
+Reconnect Angel One feed
+</button>
+</div>
+</aside>
 </section>
 
-<section class="panel">
-<h2>Trading Signal Analysis</h2>
-<div class="signal">WAIT</div>
-<p class="info" id="signalMessage">
-Signals inactive until verified live data and a validated analysis engine are available.
-</p>
-</section>
-
-<section class="panel">
-<h2>System Configuration</h2>
-<p class="info">Random Prices: DISABLED</p>
-<p class="info">Demo Prices: DISABLED</p>
-<p class="info">Real Orders: DISABLED</p>
-<p class="info">Entry / Target / Stop Loss: NOT USED</p>
-<p class="info">Order Placement: NOT AVAILABLE</p>
-</section>
-
-<button onclick="refreshDashboard()">Refresh Dashboard</button>
-<p class="info" id="lastRefresh">Last checked: --</p>
-
+<div class="footer">
+AARADHYA TRADING V20 · No random prices · No demo prices · No real orders
+</div>
 </main>
 
-<footer>
-AARADHYA TRADING V7.1<br>
-Angel One Read Only | No order placement
-</footer>
-
 <script>
-const API = "";
+const $ = id => document.getElementById(id);
 
-const names = ["NIFTY 50","BANKNIFTY","SENSEX"];
+let chart, series;
 
-async function getJSON(path){
- const response = await fetch(API + path, {
-   cache: "no-store"
- });
- if(!response.ok) throw new Error("API request failed");
- return response.json();
+const fmt = n =>
+Number.isFinite(Number(n)) && Number(n) !== 0
+? Number(n).toLocaleString('en-IN',{
+minimumFractionDigits:2,
+maximumFractionDigits:2
+})
+: '--';
+
+function initChart(){
+const el = $('chart');
+
+chart = LightweightCharts.createChart(el,{
+width:el.clientWidth,
+height:el.clientHeight,
+layout:{
+background:{color:'#0d1625'},
+textColor:'#9aabc3'
+},
+grid:{
+vertLines:{color:'#1a2940'},
+horzLines:{color:'#1a2940'}
+},
+rightPriceScale:{borderColor:'#293951'},
+timeScale:{
+borderColor:'#293951',
+timeVisible:true,
+secondsVisible:false
+},
+crosshair:{mode:1}
+});
+
+series = chart.addCandlestickSeries({
+upColor:'#20c997',
+downColor:'#ff647c',
+borderUpColor:'#20c997',
+borderDownColor:'#ff647c',
+wickUpColor:'#20c997',
+wickDownColor:'#ff647c'
+});
+
+new ResizeObserver(()=>{
+chart.applyOptions({
+width:el.clientWidth,
+height:el.clientHeight
+});
+}).observe(el);
 }
 
-function renderMarkets(data){
- const container = document.getElementById("marketList");
- container.innerHTML = "";
-
- names.forEach(name => {
-   const item = data[name];
-   const price = item && Number.isFinite(item.price)
-     ? "₹" + item.price.toLocaleString("en-IN", {
-         minimumFractionDigits:2,
-         maximumFractionDigits:2
-       })
-     : "--";
-
-   const row = document.createElement("div");
-   row.className = "market";
-
-   const title = document.createElement("span");
-   title.className = "market-name";
-   title.textContent = name;
-
-   const value = document.createElement("span");
-   value.className = "price";
-   value.textContent = price;
-
-   const signal = document.createElement("span");
-   signal.className = "signal";
-   signal.textContent = "WAIT";
-
-   row.append(title,value,signal);
-   container.appendChild(row);
- });
+function colorSignal(el,s){
+el.textContent = s || 'WAIT';
+el.className = 'signal ' +
+((s || 'WAIT').includes('BUY') ? 'buy' :
+(s || '').includes('SELL') ? 'sell' : 'wait');
 }
 
-async function refreshDashboard(){
- const status = document.getElementById("feedStatus");
- const message = document.getElementById("feedMessage");
+function updateMarket(symbol,tick,signal){
+$('price-'+symbol).textContent =
+tick?.price ? fmt(tick.price) : '--';
 
- try {
-   const [s,m] = await Promise.all([
-     getJSON("/api/status"),
-     getJSON("/api/market")
-   ]);
+$('time-'+symbol).textContent =
+tick?.time ? 'Updated ' + new Date(tick.time).toLocaleTimeString()
+: 'Awaiting live tick';
 
-   const connected =
-     s.liveDataConnected === true &&
-     m.connected === true;
-
-   status.textContent = connected
-     ? "LIVE FEED CONNECTED"
-     : "NOT CONNECTED";
-
-   status.style.background = connected
-     ? "#123b30" : "#392d19";
-
-   status.style.color = connected
-     ? "#35d69a" : "#ffc66b";
-
-   message.textContent = s.message ||
-     "Waiting for authorized live market feed";
-
-   renderMarkets(m.data || {});
-
- } catch(error) {
-   status.textContent = "SERVER UNAVAILABLE";
-   status.style.background = "#451f29";
-   status.style.color = "#ff8797";
-   message.textContent = "Unable to retrieve market data.";
-   renderMarkets({});
- }
-
- document.getElementById("lastRefresh").textContent =
-   "Last checked: " + new Date().toLocaleTimeString("en-IN");
+colorSignal($('signal-'+symbol),signal?.signal || 'WAIT');
 }
 
-refreshDashboard();
-setInterval(refreshDashboard,5000);
+function updateDetails(sig){
+colorSignal($('detailSignal'),sig?.signal || 'WAIT');
+
+$('strength').textContent =
+sig?.strength != null ? sig.strength+'%' : '--';
+
+$('ema9').textContent = fmt(sig?.ema9);
+$('ema21').textContent = fmt(sig?.ema21);
+$('ema50').textContent = fmt(sig?.ema50);
+
+$('rsi').textContent =
+sig?.rsi != null ? Number(sig.rsi).toFixed(2) : '--';
+
+$('reason').textContent =
+sig?.reason || 'Waiting for verified live market candles.';
+}
+
+async function loadChart(){
+const symbol = $('market').value;
+const interval = $('interval').value;
+
+$('chartError').textContent = '';
+
+try{
+const r = await fetch(
+`/api/candles?market=${encodeURIComponent(symbol)}&interval=${interval}`,
+{cache:'no-store'}
+);
+
+const j = await r.json();
+
+if(!r.ok || !j.success)
+throw Error(j.error || 'Candle data unavailable');
+
+const candles = j.candles || [];
+
+series.setData(candles.map(c=>({
+time:c.time,
+open:c.open,
+high:c.high,
+low:c.low,
+close:c.close
+})));
+
+if(candles.length) chart.timeScale().fitContent();
+
+updateDetails(j.signal);
+
+if(!candles.length)
+$('chartError').textContent =
+'No candles received yet. Check Angel One login and market hours.';
+
+}catch(e){
+$('chartError').textContent = e.message;
+}
+}
+
+async function loadStatus(){
+try{
+const r = await fetch('/api/status',{cache:'no-store'});
+const s = await r.json();
+
+$('dot').className = 'dot' + (s.feedHealthy ? ' on' : '');
+
+$('feedStatus').textContent =
+s.feedHealthy ? 'LIVE FEED ACTIVE' :
+s.angelOne ? 'CONNECTED · WAITING FOR TICKS' :
+'FEED DISCONNECTED';
+
+$('lastError').textContent = s.lastError || '';
+
+for(const [k,m] of Object.entries(s.markets || {})){
+updateMarket(
+k,
+m.hasLiveTick ? {price:m.ltp,time:s.lastTickAt} : null,
+null
+);
+}
+
+}catch(e){
+$('feedStatus').textContent = 'SERVER UNAVAILABLE';
+}
+}
+
+async function loadMarkets(){
+try{
+const r = await fetch('/api/markets',{cache:'no-store'});
+const j = await r.json();
+
+for(const [k,m] of Object.entries(j.markets || {})){
+updateMarket(k,m.tick,m.signal);
+
+if(k === $('market').value)
+updateDetails(m.signal);
+}
+
+}catch(e){}
+}
+
+$('market').addEventListener('change',()=>{
+loadChart();
+loadMarkets();
+});
+
+$('interval').addEventListener('change',loadChart);
+$('refresh').addEventListener('click',loadChart);
+
+$('reconnect').addEventListener('click',async()=>{
+const b = $('reconnect');
+
+b.disabled = true;
+b.textContent = 'Connecting…';
+
+try{
+const r = await fetch('/api/reconnect',{method:'POST'});
+const j = await r.json();
+
+if(!r.ok) throw Error(j.error || 'Reconnect failed');
+
+$('lastError').textContent = j.message || '';
+
+}catch(e){
+$('lastError').textContent = e.message;
+
+}finally{
+b.disabled = false;
+b.textContent = 'Reconnect Angel One feed';
+loadStatus();
+}
+});
+
+initChart();
+loadStatus();
+loadMarkets();
+loadChart();
+
+setInterval(()=>{
+loadStatus();
+loadMarkets();
+},3000);
+
+setInterval(loadChart,15000);
+
+const es = new EventSource('/api/live-stream');
+
+es.onmessage = e =>{
+try{
+const d = JSON.parse(e.data);
+
+for(const k of ['NIFTY','BANKNIFTY','SENSEX']){
+updateMarket(k,d.ticks?.[k],d.signals?.[k]);
+}
+
+$('dot').className = 'dot' + (d.feedHealthy ? ' on' : '');
+
+$('feedStatus').textContent =
+d.feedHealthy ? 'LIVE FEED ACTIVE' :
+d.connected ? 'CONNECTED · WAITING FOR TICKS' :
+'FEED DISCONNECTED';
+
+updateDetails(d.signals?.[$('market').value]);
+
+}catch(e){}
+};
+
+es.onerror = ()=>{
+$('feedStatus').textContent = 'RECONNECTING STREAM';
+};
 </script>
 </body>
 </html>
