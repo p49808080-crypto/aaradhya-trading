@@ -11,6 +11,7 @@ app.use(express.json());
 app.use(express.static("public"));
 
 const PROJECT = "AARADHYA TRADING";
+const VERSION = "4.0.0";
 
 const markets = ["NIFTY 50", "BANKNIFTY", "SENSEX"];
 
@@ -26,8 +27,6 @@ const marketData = Object.fromEntries(
   ])
 );
 
-let lastUpdate = null;
-
 app.get("/", (req, res) => {
   res.sendFile(__dirname + "/public/index.html");
 });
@@ -40,8 +39,8 @@ app.get("/api/status", (req, res) => {
   res.json({
     status: "online",
     project: PROJECT,
-    version: "3.0.0",
-    mode: "READ_ONLY_MARKET_DISPLAY",
+    version: VERSION,
+    mode: "READ_ONLY",
     dataMode: connected
       ? "LIVE_DATA"
       : "LIVE_DATA_NOT_CONNECTED",
@@ -52,7 +51,11 @@ app.get("/api/status", (req, res) => {
     candlestickChartEnabled: false,
     realOrdersEnabled: false,
     tradingSignalsEnabled: false,
-    lastUpdate
+    lastUpdate: connected
+      ? Math.max(...markets.map(
+          name => marketData[name].timestamp || 0
+        ))
+      : null
   });
 });
 
@@ -66,24 +69,17 @@ app.get("/api/market", (req, res) => {
     provider: "Angel One SmartAPI",
     connected,
     data: marketData,
-    lastUpdate,
     message: connected
-      ? "Market feed connected"
-      : "Waiting for verified live market feed"
+      ? "Live market feed connected"
+      : "Waiting for verified live feed"
   });
 });
 
 app.get("/api/markets", (req, res) => {
   res.json({
-    connected: markets.every(
-      name => marketData[name].connected
-    ),
     markets: markets.map(name => ({
       name,
-      price: marketData[name].price,
-      change: marketData[name].change,
-      connected: marketData[name].connected,
-      timestamp: marketData[name].timestamp
+      ...marketData[name]
     }))
   });
 });
@@ -107,12 +103,12 @@ app.get("/api/health", (req, res) => {
   res.json({
     status: "healthy",
     project: PROJECT,
-    version: "3.0.0"
+    version: VERSION
   });
 });
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(
-    `${PROJECT} Version 3.0.0 running on port ${PORT}`
+    `${PROJECT} v${VERSION} running on port ${PORT}`
   );
 });
