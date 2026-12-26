@@ -3,17 +3,16 @@ require("dotenv").config();
 
 const express = require("express");
 const path = require("path");
-const crypto = require("crypto");
-const os = require("os");
 const { SmartAPI, WebSocketV2 } = require("smartapi-javascript");
+const { authenticator } = require("otplib");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 10000;
 
 const PROJECT = "AARADHYA TRADING";
-const VERSION = "11.0.0";
+const VERSION = "12.0.0";
 
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 const markets = {
@@ -36,6 +35,8 @@ for (const name of Object.keys(markets)) {
     reason: "Waiting for live data",
     lastUpdate: null,
     connected: false,
+    ema9: null,
+    ema21: null,
     ticks: []
   };
 }
@@ -45,84 +46,42 @@ let websocketConnected = false;
 let lastLogin = null;
 let lastError = null;
 let lastErrorCode = null;
+
 let smartApi = null;
 let socket = null;
 let reconnectTimer = null;
 let reconnectDelay = 30000;
-let stopped = false;
 let loginInProgress = false;
+let stopped = false;
+let socketGeneration = 0;
 
 // ---------------------------
-// TOTP
-// ---------------------------
-
-function makeTOTP(secret) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  const clean = secret.toUpperCase().replace(/[^A-Z2-7]/g, "");
-
-  let bits = "";
-
-  for (const char of clean) {
-    const value = alphabet.indexOf(char);
-    if (value < 0) throw new Error("Invalid TOTP secret");
-    bits += value.toString(2).padStart(5, "0");
-  }
-
-  const bytes = [];
-
-  for (let i = 0; i + 8 <= bits.length; i += 8) {
-    bytes.push(parseInt(bits.slice(i, i + 8), 2));
-  }
-
-  const key = Buffer.from(bytes);
-  const counter = Buffer.alloc(8);
-
-  counter.writeBigUInt64BE(
-    BigInt(Math.floor(Date.now() / 30000))
-  );
-
-  const hash = crypto
-    .createHmac("sha1", key)
-    .update(counter)
-    .digest();
-
-  const offset = hash[hash.length - 1] & 15;
-
-  const binary =
-    ((hash[offset] & 127) << 24) |
-    ((hash[offset + 1] & 255) << 16) |
-    ((hash[offset + 2] & 255) << 8) |
-    (hash[offset + 3] & 255);
-
-  return String(binary % 1000000).padStart(6, "0");
-}
-
-// ---------------------------
-// ERROR HANDLING
+// SAFE ERROR HANDLING
 // ---------------------------
 
 function safeError(error) {
-  const response = error?.response?.data;
+  const response = error?.response?.data || {};
 
   lastErrorCode =
-    response?.errorcode ||
-    response?.errorCode ||
+    response.errorcode ||
+    response.errorCode ||
+    error?.code ||
     null;
 
   lastError =
-    response?.message ||
+    response.message ||
     error?.message ||
-    "Unknown Angel One error";
+    "Unknown error";
 
   console.error("ANGEL ERROR:", {
     message: lastError,
     errorcode: lastErrorCode,
-    httpStatus: error?.response?.status
+    httpStatus: error?.response?.status || null
   });
 }
 
 // ---------------------------
-// EMA SIGNAL
+// EMA
 // ---------------------------
 
 function ema(values, period) {
@@ -130,9 +89,9 @@ function ema(values, period) {
 
   const multiplier = 2 / (period + 1);
 
-  let result = values
-    .slice(0, period)
-    .reduce((a, b) => a + b, 0) / period;
+  let result =
+    values.slice(0, period).reduce((a, b) => a + b, 0) /
+    period;
 
   for (let i = period; i < values.length; i++) {
     result =
@@ -146,14 +105,17 @@ function ema(values, period) {
 function updateSignal(market) {
   if (market.ticks.length < 21) {
     market.signal = "WAIT";
-    market.reason = "Collecting live prices";
+    market.reason = "Collecting live price ticks";
     return;
   }
 
   const fast = ema(market.ticks, 9);
   const slow = ema(market.ticks, 21);
 
-  if (fast === null || slow === null) return;
+  if (!fast || !slow) return;
+
+  market.ema9 = Number(fast.toFixed(2));
+  market.ema21 = Number(slow.toFixed(2));
 
   const difference = ((fast - slow) / slow) * 100;
 
@@ -167,25 +129,36 @@ function updateSignal(market) {
     market.signal = "WAIT";
     market.reason = "No clear trend";
   }
-
-  market.ema9 = Number(fast.toFixed(2));
-  market.ema21 = Number(slow.toFixed(2));
 }
 
 // ---------------------------
-// WEBSOCKET TICK
+// TICK HANDLER
 // ---------------------------
 
 function handleTick(data) {
   try {
-    const tick =
-      typeof data === "string" ?
-      JSON.parse(data) : data;
+    let tick = data;
+
+    if (typeof tick === "string") {
+      tick = JSON.parse(tick);
+    }
+
+    if (Array.isArray(tick)) {
+      tick.forEach(handleTick);
+      return;
+    }
+
+    if (!tick || typeof tick !== "object") return;
+
+    if (tick.data && typeof tick.data === "object") {
+      tick = tick.data;
+    }
 
     const token = String(
-      tick.token ||
-      tick.symbolToken ||
-      tick.symboltoken ||
+      tick.token ??
+      tick.symbolToken ??
+      tick.symboltoken ??
+      tick.symbol_token ??
       ""
     );
 
@@ -195,16 +168,21 @@ function handleTick(data) {
 
     if (!name) return;
 
-    let price = Number(
+    const rawPrice = Number(
       tick.last_traded_price ??
       tick.lastTradedPrice ??
-      tick.ltp
+      tick.ltp ??
+      tick.close
     );
 
-    if (!Number.isFinite(price) || price <= 0) return;
+    if (!Number.isFinite(rawPrice) || rawPrice <= 0) {
+      return;
+    }
 
-    // SmartAPI prices are generally paise.
-    if (price > 100000) price /= 100;
+    // SmartAPI binary market prices are generally in paise.
+    const price = rawPrice > 100000
+      ? rawPrice / 100
+      : rawPrice;
 
     const market = feed[name];
 
@@ -212,13 +190,16 @@ function handleTick(data) {
     market.lastUpdate = new Date().toISOString();
     market.connected = true;
 
-    const close = Number(
-      tick.close ?? tick.close_price ?? tick.closePrice
+    const rawClose = Number(
+      tick.close ??
+      tick.close_price ??
+      tick.closePrice
     );
 
-    if (Number.isFinite(close) && close > 0) {
-      market.previousClose = close > 100000 ?
-        close / 100 : close;
+    if (Number.isFinite(rawClose) && rawClose > 0) {
+      market.previousClose = Number(
+        (rawClose > 100000 ? rawClose / 100 : rawClose).toFixed(2)
+      );
     }
 
     if (market.previousClose) {
@@ -227,7 +208,11 @@ function handleTick(data) {
       );
 
       market.changePercent = Number(
-        (market.change / market.previousClose * 100).toFixed(2)
+        (
+          market.change /
+          market.previousClose *
+          100
+        ).toFixed(2)
       );
     }
 
@@ -245,44 +230,87 @@ function handleTick(data) {
 }
 
 // ---------------------------
-// WEBSOCKET
+// WEBSOCKET CLOSE
+// ---------------------------
+
+function closeSocket() {
+  const oldSocket = socket;
+  socket = null;
+  websocketConnected = false;
+
+  for (const market of Object.values(feed)) {
+    market.connected = false;
+  }
+
+  if (oldSocket) {
+    try {
+      oldSocket.close();
+    } catch (_) {}
+  }
+}
+
+// ---------------------------
+// WEBSOCKET CONNECTION
 // ---------------------------
 
 async function connectSocket(session) {
+  const generation = ++socketGeneration;
+
+  closeSocket();
+
   try {
-    socket = new WebSocketV2({
+    const newSocket = new WebSocketV2({
       jwttoken: session.jwtToken,
       apikey: process.env.ANGEL_API_KEY,
       clientcode: process.env.ANGEL_CLIENT_ID,
       feedtype: session.feedToken
     });
 
-    socket.on("tick", handleTick);
+    socket = newSocket;
 
-    socket.on("error", error => {
+    // Register listeners before connecting.
+    newSocket.on("tick", handleTick);
+
+    newSocket.on("error", error => {
+      if (generation !== socketGeneration) return;
+
       websocketConnected = false;
       safeError(error);
       scheduleReconnect();
     });
 
-    socket.on("close", () => {
+    newSocket.on("close", () => {
+      if (generation !== socketGeneration) return;
+
       websocketConnected = false;
 
       for (const market of Object.values(feed)) {
         market.connected = false;
       }
 
+      console.log("ANGEL WEBSOCKET CLOSED");
       scheduleReconnect();
     });
 
-    await socket.connect();
+    console.log("ANGEL WEBSOCKET CONNECTING");
+
+    await newSocket.connect();
+
+    if (generation !== socketGeneration || stopped) {
+      try {
+        newSocket.close();
+      } catch (_) {}
+      return;
+    }
 
     websocketConnected = true;
     lastError = null;
     lastErrorCode = null;
     reconnectDelay = 30000;
 
-    socket.fetchData({
+    console.log("ANGEL WEBSOCKET CONNECTED");
+
+    newSocket.fetchData({
       correlationID: "AARADHYA001",
       action: 1,
       mode: 1,
@@ -290,7 +318,7 @@ async function connectSocket(session) {
       tokens: ["99926000", "99926009"]
     });
 
-    socket.fetchData({
+    newSocket.fetchData({
       correlationID: "AARADHYA002",
       action: 1,
       mode: 1,
@@ -298,18 +326,20 @@ async function connectSocket(session) {
       tokens: ["99919000"]
     });
 
-    console.log("ANGEL WEBSOCKET CONNECTED");
     console.log("MARKET SUBSCRIPTIONS SENT");
 
   } catch (error) {
+    if (generation !== socketGeneration) return;
+
     websocketConnected = false;
     safeError(error);
+    closeSocket();
     scheduleReconnect();
   }
 }
 
 // ---------------------------
-// LOGIN
+// ANGEL LOGIN
 // ---------------------------
 
 async function startConnection() {
@@ -326,7 +356,7 @@ async function startConnection() {
     ];
 
     const missing = required.filter(
-      key => !process.env[key]
+      key => !String(process.env[key] || "").trim()
     );
 
     if (missing.length) {
@@ -337,37 +367,62 @@ async function startConnection() {
 
     console.log("ANGEL LOGIN STARTED");
 
-    smartApi = new SmartAPI({
-      api_key: process.env.ANGEL_API_KEY
-    });
+    const apiKey = process.env.ANGEL_API_KEY.trim();
+    const clientId = process.env.ANGEL_CLIENT_ID.trim();
+    const pin = process.env.ANGEL_PIN.trim();
+    const secret = process.env.ANGEL_TOTP_SECRET
+      .replace(/\s+/g, "")
+      .toUpperCase();
 
-    const totp = makeTOTP(
-      process.env.ANGEL_TOTP_SECRET
-    );
+    authenticator.options = {
+      step: 30,
+      digits: 6
+    };
+
+    const totp = authenticator.generate(secret);
+
+    smartApi = new SmartAPI({
+      api_key: apiKey
+    });
 
     let response;
 
     try {
       response = await smartApi.generateSession(
-        process.env.ANGEL_CLIENT_ID,
-        process.env.ANGEL_PIN,
+        clientId,
+        pin,
         totp
       );
     } catch (error) {
       safeError(error);
-      throw new Error("Angel SDK login request failed");
+      throw new Error("Angel One SDK login request failed");
+    }
+
+    // Never print JWT, refresh token or feed token.
+    console.log("ANGEL RESPONSE TYPE:", typeof response);
+
+    console.log("ANGEL RESPONSE KEYS:",
+      response && typeof response === "object"
+        ? Object.keys(response)
+        : "NO OBJECT"
+    );
+
+    if (!response || typeof response !== "object") {
+      throw new Error(
+        "Angel SDK returned no valid response. Check SDK/API request."
+      );
     }
 
     console.log("ANGEL LOGIN DIAGNOSTIC:", {
-      status: response?.status,
-      message: response?.message,
-      errorcode: response?.errorcode,
-      dataPresent: !!response?.data
+      status: response.status,
+      message: response.message,
+      errorcode: response.errorcode,
+      dataPresent: !!response.data
     });
 
-    if (!response || response.status !== true || !response.data) {
-      lastErrorCode = response?.errorcode || null;
-      lastError = response?.message || "Angel One login rejected";
+    if (response.status !== true || !response.data) {
+      lastErrorCode = response.errorcode || null;
+      lastError = response.message || "Angel One login rejected";
 
       throw new Error(lastError);
     }
@@ -375,7 +430,9 @@ async function startConnection() {
     const session = response.data;
 
     if (!session.jwtToken || !session.feedToken) {
-      throw new Error("JWT or Feed Token missing in login response");
+      throw new Error(
+        "Login response missing JWT or Feed Token"
+      );
     }
 
     loginConnected = true;
@@ -396,6 +453,7 @@ async function startConnection() {
     }
 
     console.error("ANGEL STARTUP ERROR:", lastError);
+
     scheduleReconnect();
 
   } finally {
@@ -410,12 +468,21 @@ async function startConnection() {
 function scheduleReconnect() {
   if (stopped || reconnectTimer) return;
 
+  console.log(
+    "ANGEL RECONNECT SCHEDULED:",
+    reconnectDelay / 1000,
+    "seconds"
+  );
+
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
     startConnection();
   }, reconnectDelay);
 
-  reconnectDelay = Math.min(reconnectDelay * 2, 300000);
+  reconnectDelay = Math.min(
+    reconnectDelay * 2,
+    300000
+  );
 
   if (reconnectTimer.unref) {
     reconnectTimer.unref();
@@ -423,11 +490,13 @@ function scheduleReconnect() {
 }
 
 // ---------------------------
-// API
+// API ROUTES
 // ---------------------------
 
 app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+  res.sendFile(
+    path.join(__dirname, "public", "index.html")
+  );
 });
 
 app.get("/api", (req, res) => {
@@ -438,14 +507,22 @@ app.get("/api", (req, res) => {
   });
 });
 
+app.get("/api/health", (req, res) => {
+  res.json({
+    status: "OK",
+    uptime: process.uptime()
+  });
+});
+
 app.get("/api/status", (req, res) => {
   res.json({
     status: "online",
     project: PROJECT,
     version: VERSION,
     mode: "READ_ONLY",
-    dataMode: websocketConnected ?
-      "LIVE_DATA" : "LIVE_DATA_NOT_CONNECTED",
+    dataMode: websocketConnected
+      ? "LIVE_DATA"
+      : "LIVE_DATA_NOT_CONNECTED",
     markets: Object.keys(markets),
     loginConnected,
     liveDataConnected: websocketConnected,
@@ -485,6 +562,8 @@ app.get("/api/signals", (req, res) => {
       price: feed[name].price,
       signal: feed[name].signal,
       reason: feed[name].reason,
+      ema9: feed[name].ema9,
+      ema21: feed[name].ema21,
       lastUpdate: feed[name].lastUpdate
     };
   }
@@ -492,14 +571,8 @@ app.get("/api/signals", (req, res) => {
   res.json({
     project: PROJECT,
     mode: "READ_ONLY",
+    realOrdersEnabled: false,
     signals
-  });
-});
-
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "OK",
-    uptime: process.uptime()
   });
 });
 
@@ -523,19 +596,25 @@ const server = app.listen(PORT, "0.0.0.0", () => {
 // ---------------------------
 
 function shutdown() {
+  if (stopped) return;
+
   stopped = true;
 
-  if (reconnectTimer) clearTimeout(reconnectTimer);
-
-  if (socket) {
-    try {
-      socket.close();
-    } catch (_) {}
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
   }
 
-  server.close(() => process.exit(0));
+  socketGeneration++;
+  closeSocket();
 
-  setTimeout(() => process.exit(0), 5000).unref();
+  server.close(() => {
+    process.exit(0);
+  });
+
+  setTimeout(() => {
+    process.exit(0);
+  }, 5000).unref();
 }
 
 process.on("SIGTERM", shutdown);
