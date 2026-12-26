@@ -5,174 +5,196 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#080b18">
-<title>AARADHYA TRADING V7</title>
+<title>AARADHYA TRADING V7.1</title>
 
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;
- background:#080b18;
- color:#fff;
+ margin:0;background:#080b18;color:#fff;
  font-family:Arial,sans-serif
 }
 header{
- padding:22px 16px;
- background:#11182b;
+ padding:22px 16px;background:#11182b;
  border-bottom:1px solid #27314a
 }
 h1{margin:0;color:#67a8ff;font-size:23px}
 .subtitle{color:#9baac4;font-size:12px;margin-top:7px}
 .container{max-width:1000px;margin:auto;padding:16px}
 .panel{
- background:#11182b;
- border:1px solid #27314a;
- border-radius:13px;
- padding:17px;
- margin-bottom:15px
+ background:#11182b;border:1px solid #27314a;
+ border-radius:13px;padding:17px;margin-bottom:15px
 }
 .panel h2{margin:0 0 13px;font-size:17px}
-.status{color:#35d69a;font-weight:bold}
+.status{
+ display:inline-block;padding:7px 12px;
+ border-radius:7px;background:#392d19;color:#ffc66b;
+ font-size:12px;font-weight:bold
+}
 .info{color:#aab6cc;font-size:13px;line-height:1.7}
 .market{
- display:flex;
- justify-content:space-between;
- align-items:center;
- padding:15px 0;
- border-bottom:1px solid #27314a
+ display:flex;justify-content:space-between;
+ align-items:center;padding:15px 0;
+ border-bottom:1px solid #27314a;gap:10px
 }
 .market:last-child{border:0}
 .market-name{font-weight:bold}
+.price{font-size:17px;font-weight:bold;color:#fff}
 .signal{
- background:#30364a;
- color:#c5cce0;
- border-radius:7px;
- padding:8px 13px;
- font-size:12px;
- font-weight:bold
+ background:#30364a;color:#c5cce0;
+ border-radius:7px;padding:8px 13px;
+ font-size:12px;font-weight:bold
 }
-.chart{
- height:430px;
- width:100%;
- overflow:hidden;
- border-radius:8px
-}
-.chart iframe{width:100%;height:100%;border:0}
 button{
- background:#2469d8;
- color:white;
- border:0;
- border-radius:8px;
- padding:11px 17px;
- font-size:14px
+ background:#2469d8;color:white;border:0;
+ border-radius:8px;padding:11px 17px;
+ font-size:14px;cursor:pointer
 }
 footer{
- color:#77849c;
- text-align:center;
- font-size:11px;
- padding:20px
+ color:#77849c;text-align:center;
+ font-size:11px;padding:20px
 }
 </style>
 </head>
 
 <body>
-
 <header>
 <h1>AARADHYA TRADING</h1>
-<div class="subtitle">VERSION 7.0 | MARKET ANALYSIS DASHBOARD</div>
+<div class="subtitle">VERSION 7.1 | ANGEL ONE READ-ONLY DASHBOARD</div>
 </header>
 
 <main class="container">
 
 <section class="panel">
-<h2>Market Data Provider</h2>
-<div class="status">TRADINGVIEW CHARTS</div>
-<p class="info">
-Chart source: TradingView embedded widgets.
-This is not a direct broker API connection.
-</p>
-<p class="info">Real Orders: DISABLED</p>
-<p class="info">Random Prices: DISABLED</p>
+<h2>Angel One Market Feed</h2>
+<div id="feedStatus" class="status">CHECKING CONNECTION...</div>
+<p id="feedMessage" class="info">Checking server status...</p>
+<p class="info">Provider: ANGEL ONE SMARTAPI</p>
+<p class="info">Mode: READ ONLY</p>
 </section>
 
 <section class="panel">
 <h2>Market Watch</h2>
-
-<div class="market">
-<span class="market-name">NIFTY 50</span>
-<span class="signal">CHART BELOW</span>
-</div>
-
-<div class="market">
-<span class="market-name">BANKNIFTY</span>
-<span class="signal">CHART BELOW</span>
-</div>
-
-<div class="market">
-<span class="market-name">SENSEX</span>
-<span class="signal">CHART BELOW</span>
-</div>
-</section>
-
-<section class="panel">
-<h2>NIFTY 50 LIVE CHART</h2>
-<div class="chart">
-<iframe
-src="https://www.tradingview.com/widgetembed/?frameElementId=niftychart&symbol=NSE%3ANIFTY&interval=5&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=11182b&theme=dark&style=1&timezone=Asia%2FKolkata&withdateranges=1&hideideas=1&studies=[]"
-allowtransparency="true"
-allowfullscreen>
-</iframe>
-</div>
-</section>
-
-<section class="panel">
-<h2>BANKNIFTY CHART</h2>
-<div class="chart">
-<iframe
-src="https://www.tradingview.com/widgetembed/?frameElementId=bankchart&symbol=NSE%3ABANKNIFTY&interval=5&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=11182b&theme=dark&style=1&timezone=Asia%2FKolkata&withdateranges=1&hideideas=1&studies=[]"
-allowtransparency="true"
-allowfullscreen>
-</iframe>
-</div>
-</section>
-
-<section class="panel">
-<h2>SENSEX CHART</h2>
-<div class="chart">
-<iframe
-src="https://www.tradingview.com/widgetembed/?frameElementId=sensexchart&symbol=BSE%3ASENSEX&interval=5&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=11182b&theme=dark&style=1&timezone=Asia%2FKolkata&withdateranges=1&hideideas=1&studies=[]"
-allowtransparency="true"
-allowfullscreen>
-</iframe>
+<div id="marketList">
+<p class="info">Loading market data...</p>
 </div>
 </section>
 
 <section class="panel">
 <h2>Trading Signal Analysis</h2>
 <div class="signal">WAIT</div>
-<p class="info">
-Automatic BUY/SELL analysis is not active.
-A verified market-data feed and analysis engine
-are required before generating signals.
+<p class="info" id="signalMessage">
+Signals inactive until verified live data and a validated analysis engine are available.
 </p>
 </section>
 
 <section class="panel">
 <h2>System Configuration</h2>
-<p class="info">Mode: READ ONLY</p>
 <p class="info">Random Prices: DISABLED</p>
 <p class="info">Demo Prices: DISABLED</p>
 <p class="info">Real Orders: DISABLED</p>
 <p class="info">Entry / Target / Stop Loss: NOT USED</p>
+<p class="info">Order Placement: NOT AVAILABLE</p>
 </section>
 
-<button onclick="location.reload()">Refresh Dashboard</button>
+<button onclick="refreshDashboard()">Refresh Dashboard</button>
+<p class="info" id="lastRefresh">Last checked: --</p>
 
 </main>
 
 <footer>
-AARADHYA TRADING V7.0<br>
-Market charts | Read only | No order placement
+AARADHYA TRADING V7.1<br>
+Angel One Read Only | No order placement
 </footer>
 
+<script>
+const API = "";
+
+const names = ["NIFTY 50","BANKNIFTY","SENSEX"];
+
+async function getJSON(path){
+ const response = await fetch(API + path, {
+   cache: "no-store"
+ });
+ if(!response.ok) throw new Error("API request failed");
+ return response.json();
+}
+
+function renderMarkets(data){
+ const container = document.getElementById("marketList");
+ container.innerHTML = "";
+
+ names.forEach(name => {
+   const item = data[name];
+   const price = item && Number.isFinite(item.price)
+     ? "₹" + item.price.toLocaleString("en-IN", {
+         minimumFractionDigits:2,
+         maximumFractionDigits:2
+       })
+     : "--";
+
+   const row = document.createElement("div");
+   row.className = "market";
+
+   const title = document.createElement("span");
+   title.className = "market-name";
+   title.textContent = name;
+
+   const value = document.createElement("span");
+   value.className = "price";
+   value.textContent = price;
+
+   const signal = document.createElement("span");
+   signal.className = "signal";
+   signal.textContent = "WAIT";
+
+   row.append(title,value,signal);
+   container.appendChild(row);
+ });
+}
+
+async function refreshDashboard(){
+ const status = document.getElementById("feedStatus");
+ const message = document.getElementById("feedMessage");
+
+ try {
+   const [s,m] = await Promise.all([
+     getJSON("/api/status"),
+     getJSON("/api/market")
+   ]);
+
+   const connected =
+     s.liveDataConnected === true &&
+     m.connected === true;
+
+   status.textContent = connected
+     ? "LIVE FEED CONNECTED"
+     : "NOT CONNECTED";
+
+   status.style.background = connected
+     ? "#123b30" : "#392d19";
+
+   status.style.color = connected
+     ? "#35d69a" : "#ffc66b";
+
+   message.textContent = s.message ||
+     "Waiting for authorized live market feed";
+
+   renderMarkets(m.data || {});
+
+ } catch(error) {
+   status.textContent = "SERVER UNAVAILABLE";
+   status.style.background = "#451f29";
+   status.style.color = "#ff8797";
+   message.textContent = "Unable to retrieve market data.";
+   renderMarkets({});
+ }
+
+ document.getElementById("lastRefresh").textContent =
+   "Last checked: " + new Date().toLocaleTimeString("en-IN");
+}
+
+refreshDashboard();
+setInterval(refreshDashboard,5000);
+</script>
 </body>
 </html>
